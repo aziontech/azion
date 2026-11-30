@@ -52,7 +52,7 @@ type AzionJsonV6Resource struct {
 }
 
 type AzionJsonV6Environment struct {
-	ID     string `json:"id"`
+	ID     int64  `json:"id"`
 	Name   string `json:"name"`
 	Policy string `json:"policy,omitempty"`
 }
@@ -60,7 +60,7 @@ type AzionJsonV6Environment struct {
 // AzionJsonV6Deployment is one Deployment of the project and the last release
 // the CLI made on it.
 type AzionJsonV6Deployment struct {
-	ID      string             `json:"id"`
+	ID      int64              `json:"id"`
 	Name    string             `json:"name"`
 	Policy  string             `json:"policy,omitempty"`
 	Release AzionJsonV6Release `json:"release"`

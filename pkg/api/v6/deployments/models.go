@@ -25,7 +25,7 @@ const OriginCLI = "cli"
 
 // Deployment is what the deploy needs from one.
 type Deployment struct {
-	ID               string
+	ID               int64
 	Name             string
 	BindingPolicy    string
 	DeploymentPolicy string
@@ -43,7 +43,7 @@ type ReleaseResource struct {
 // Release is what the deploy needs from one.
 type Release struct {
 	ID           string
-	DeploymentID string
+	DeploymentID int64
 	State        version.State
 	TrafficRole  string
 	TraceID      string
@@ -60,7 +60,7 @@ type HierarchyEntry struct {
 // Hierarchy is what a Deployment serves: its active release and the resource
 // versions in it.
 type Hierarchy struct {
-	DeploymentID    string
+	DeploymentID    int64
 	ActiveReleaseID string
 	Resources       []HierarchyEntry
 }
@@ -88,7 +88,7 @@ func releaseFrom(r *sdk.Release) Release {
 
 // asyncRelease reads the answer of the calls that start work on a release
 // (create, build, activate), which only carry its id and state.
-func asyncRelease(deploymentID string, res *sdk.ReleaseAsyncResponse) Release {
+func asyncRelease(deploymentID int64, res *sdk.ReleaseAsyncResponse) Release {
 	return Release{
 		ID: res.Data.GetId(), DeploymentID: deploymentID,
 		State: version.State(res.Data.GetState()), TraceID: res.Data.GetTraceId(),

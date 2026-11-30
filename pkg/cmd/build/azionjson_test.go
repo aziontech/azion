@@ -35,7 +35,7 @@ const deployedV6 = `{
   "preset": "gatsby",
   "prefix": "20261111150000",
   "not-first-run": true,
-  "deployments": [{"id": "A2YDGYHL", "name": "gatsby-teste-1-prod-v6", "release": {"id": "R1", "state": "ready", "activated": true}}],
+  "deployments": [{"id": 201, "name": "gatsby-teste-1-prod-v6", "release": {"id": "R1", "state": "ready", "activated": true}}],
   "workloads": [{"id": 1794417699, "name": "gatsby-teste-1-prod-v6", "url": "https://abc.zone.azionedge.net"}],
   "applications": [{"id": 1794413898, "name": "gatsby-teste-1-prod-v6", "version-id": "AGZJ7H9R", "version-state": "ready"}]
 }`

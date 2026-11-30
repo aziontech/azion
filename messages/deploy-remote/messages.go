@@ -53,9 +53,9 @@ var (
 	V6BuildTransition            = "%s %q (%s): %s → %s (%s)\n"
 	V6BuildsStarting             = "Building %d version(s): %s\n"
 	V6BuildSucceeded             = "%s %q built successfully: version %s is ready (%s)\n"
-	V6EnvironmentResolved        = "Deploying to Environment %q (%s, %s)\n"
-	V6DeploymentCreated          = "Deployment %q created (%s)\n"
-	V6DeploymentRecreate         = "Deployment %s no longer exists; creating a new one\n"
+	V6EnvironmentResolved        = "Deploying to Environment %q (%d, %s)\n"
+	V6DeploymentCreated          = "Deployment %q created (%d)\n"
+	V6DeploymentRecreate         = "Deployment %d no longer exists; creating a new one\n"
 	V6ReleaseCreated             = "Release %s created on Deployment %q\n"
 	V6ReleaseReady               = "Release %s is ready\n"
 	V6ReleaseNotActivated        = "Release %s was built but not activated (--no-activate). Traffic still goes to the previous release\n"
@@ -86,8 +86,8 @@ var (
 
 // v6, continued.
 var (
-	V6EnvironmentCreated   = "Environment %q created (%s)\n"
-	V6WaitingToBind        = "Waiting for %s %q (%s) before binding it to the Workload: it is %s\n"
+	V6EnvironmentCreated   = "Environment %q created (%d)\n"
+	V6WaitingToBind        = "Waiting for %s %q (%d) before binding it to the Workload: it is %s\n"
 	ErrorV6NotBindable     = errors.New("it cannot be bound to a Workload")
 	ErrorV6LocalOnlyFlags  = errors.New("--environment, --no-activate and --timeout apply only to a deploy that runs here. Add --local to use them")
 	ErrorV6PolicyImmutable = errors.New("an Environment's deployment policy cannot change. Use the policy it has, or another Environment")

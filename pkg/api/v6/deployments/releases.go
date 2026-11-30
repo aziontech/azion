@@ -2,6 +2,7 @@ package deployments
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/version"
 	"github.com/aziontech/azion-cli/pkg/logger"
@@ -11,7 +12,7 @@ import (
 )
 
 // CreateRelease opens a release Draft on a Deployment.
-func (c *Client) CreateRelease(ctx context.Context, deploymentID string, resources []ReleaseResource, originType string) (Release, error) {
+func (c *Client) CreateRelease(ctx context.Context, deploymentID int64, resources []ReleaseResource, originType string) (Release, error) {
 	logger.Debug("Create release")
 
 	req := sdk.ReleaseCreateRequest{Origin: &sdk.ReleaseOrigin{Type: originType}}
@@ -20,9 +21,9 @@ func (c *Client) CreateRelease(ctx context.Context, deploymentID string, resourc
 			ResourceId: r.ResourceID, ResourceType: r.ResourceType, VersionId: r.VersionID,
 		})
 	}
-	logger.Debug("Release create request", zap.String("deployment_id", deploymentID), zap.Any("body", req))
+	logger.Debug("Release create request", zap.Int64("deployment_id", deploymentID), zap.Any("body", req))
 	res, httpResp, err := c.releases.
-		CreateRelease(ctx, deploymentID).ReleaseCreateRequest(req).Execute()
+		CreateRelease(ctx, strconv.FormatInt(deploymentID, 10)).ReleaseCreateRequest(req).Execute()
 	if err != nil {
 		errBody := ""
 		if httpResp != nil {
@@ -43,12 +44,12 @@ func (c *Client) CreateRelease(ctx context.Context, deploymentID string, resourc
 }
 
 // BuildRelease queues the build of a release Draft.
-func (c *Client) BuildRelease(ctx context.Context, deploymentID, releaseID string) (Release, error) {
+func (c *Client) BuildRelease(ctx context.Context, deploymentID int64, releaseID string) (Release, error) {
 	logger.Debug("Build release")
 
 	// The SDK requires a body; the API takes none.
 	res, httpResp, err := c.releases.
-		BuildRelease(ctx, deploymentID, releaseID).Body(map[string]interface{}{}).Execute()
+		BuildRelease(ctx, strconv.FormatInt(deploymentID, 10), releaseID).Body(map[string]interface{}{}).Execute()
 	if err != nil {
 		errBody := ""
 		if httpResp != nil {
@@ -67,11 +68,11 @@ func (c *Client) BuildRelease(ctx context.Context, deploymentID, releaseID strin
 
 // GetRelease reads one release. Waits poll it, so a failure also carries the
 // HTTP status (version.NewStatusError) for the retry rule.
-func (c *Client) GetRelease(ctx context.Context, deploymentID, releaseID string) (Release, error) {
+func (c *Client) GetRelease(ctx context.Context, deploymentID int64, releaseID string) (Release, error) {
 	logger.Debug("Get release")
 
 	res, httpResp, err := c.releases.
-		RetrieveRelease(ctx, deploymentID, releaseID).Execute()
+		RetrieveRelease(ctx, strconv.FormatInt(deploymentID, 10), releaseID).Execute()
 	if err != nil {
 		errBody := ""
 		if httpResp != nil {
@@ -89,11 +90,11 @@ func (c *Client) GetRelease(ctx context.Context, deploymentID, releaseID string)
 }
 
 // CancelRelease asks the API to stop a release build that has not settled.
-func (c *Client) CancelRelease(ctx context.Context, deploymentID, releaseID string) error {
+func (c *Client) CancelRelease(ctx context.Context, deploymentID int64, releaseID string) error {
 	logger.Debug("Cancel release")
 
 	_, httpResp, err := c.releases.
-		CancelRelease(ctx, deploymentID, releaseID).CancelReleaseRequest(sdk.CancelReleaseRequest{}).Execute()
+		CancelRelease(ctx, strconv.FormatInt(deploymentID, 10), releaseID).CancelReleaseRequest(sdk.CancelReleaseRequest{}).Execute()
 	if err != nil {
 		errBody := ""
 		if httpResp != nil {
@@ -112,11 +113,11 @@ func (c *Client) CancelRelease(ctx context.Context, deploymentID, releaseID stri
 
 // DeleteRelease removes a release that never went live, so failed runs do not
 // use up the Deployment's release Drafts.
-func (c *Client) DeleteRelease(ctx context.Context, deploymentID, releaseID string) error {
+func (c *Client) DeleteRelease(ctx context.Context, deploymentID int64, releaseID string) error {
 	logger.Debug("Delete release")
 
 	httpResp, err := c.releases.
-		DeleteRelease(ctx, deploymentID, releaseID).Execute()
+		DeleteRelease(ctx, strconv.FormatInt(deploymentID, 10), releaseID).Execute()
 	if err != nil {
 		errBody := ""
 		if httpResp != nil {

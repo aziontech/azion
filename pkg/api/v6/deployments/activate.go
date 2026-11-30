@@ -2,6 +2,7 @@ package deployments
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/version"
 	"github.com/aziontech/azion-cli/pkg/logger"
@@ -11,11 +12,11 @@ import (
 )
 
 // ActivateRelease routes the Deployment's traffic to a Ready release.
-func (c *Client) ActivateRelease(ctx context.Context, deploymentID, releaseID string) (Release, error) {
+func (c *Client) ActivateRelease(ctx context.Context, deploymentID int64, releaseID string) (Release, error) {
 	logger.Debug("Activate release")
 
 	res, httpResp, err := c.routing.
-		ActivateRelease(ctx, deploymentID, releaseID).ActivateReleaseRequest(sdk.ActivateReleaseRequest{}).Execute()
+		ActivateRelease(ctx, strconv.FormatInt(deploymentID, 10), releaseID).ActivateReleaseRequest(sdk.ActivateReleaseRequest{}).Execute()
 	if err != nil {
 		errBody := ""
 		if httpResp != nil {

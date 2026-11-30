@@ -35,7 +35,7 @@ func v6Project(t *testing.T, azionJson string) {
 // What a v6 deploy leaves in azion.json.
 const deployedV6Json = `{
   "name": "site", "bucket": "site", "preset": "react", "prefix": "20261111150000", "not-first-run": true,
-  "deployments": [{"id": "DEP1", "name": "site", "release": {"id": "R1", "state": "ready", "activated": true}}],
+  "deployments": [{"id": 201, "name": "site", "release": {"id": "R1", "state": "ready", "activated": true}}],
   "workloads": [{"id": 30, "name": "site", "url": "https://old.azion.app"}]
 }`
 
@@ -43,7 +43,7 @@ const deployedV6Json = `{
 // done: its azion.json is in the v6 format.
 const remoteResultV6 = `{"result": {"errors": null, "azion": {
   "name": "site", "bucket": "site", "preset": "react", "prefix": "P2", "not-first-run": true,
-  "deployments": [{"id": "DEP1", "name": "site", "release": {"id": "R2", "state": "ready", "activated": true}}],
+  "deployments": [{"id": 201, "name": "site", "release": {"id": "R2", "state": "ready", "activated": true}}],
   "workloads": [{"id": 30, "name": "site", "url": "https://site.azion.app", "workload_domain_url": "https://abc.zone.azionedge.net"}]
 }}}`
 

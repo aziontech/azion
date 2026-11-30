@@ -2,6 +2,7 @@ package deployments
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/version"
 	"github.com/aziontech/azion-cli/pkg/logger"
@@ -12,11 +13,11 @@ import (
 
 // Get reads one Deployment. Waits poll it, so a failure also carries the HTTP
 // status (version.NewStatusError) for the retry rule.
-func (c *Client) Get(ctx context.Context, id string) (Deployment, error) {
+func (c *Client) Get(ctx context.Context, id int64) (Deployment, error) {
 	logger.Debug("Get Deployment")
 
 	res, httpResp, err := c.deployments.
-		RetrieveDeployment(ctx, id).Execute()
+		RetrieveDeployment(ctx, strconv.FormatInt(id, 10)).Execute()
 	if err != nil {
 		errBody := ""
 		if httpResp != nil {

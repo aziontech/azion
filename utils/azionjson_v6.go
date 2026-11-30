@@ -39,12 +39,68 @@ func GetAzionJsonContentV6(confPath string) (*contracts.AzionApplicationOptionsV
 		return fromV4AzionJson(file)
 	}
 
+	return UnmarshalAzionJsonV6(file)
+}
+
+// UnmarshalAzionJsonV6 decodes a v6 azion.json, dropping the short_ids it may
+// still hold for Environments and Deployments (see dropShortIDs).
+func UnmarshalAzionJsonV6(file []byte) (*contracts.AzionApplicationOptionsV6, error) {
 	conf := &contracts.AzionApplicationOptionsV6{}
-	if err := json.Unmarshal(file, conf); err != nil {
+	if err := json.Unmarshal(dropShortIDs(file), conf); err != nil {
 		logger.Debug("Error unmarshalling azion.json file", zap.Error(err))
 		return nil, ErrorUnmarshalAzionJsonFile
 	}
 	return conf, nil
+}
+
+// dropShortIDs removes the Environment and Deployment ids that azion.json
+// recorded as short_ids (letters, e.g. "AXK29QMP"). The API now uses numeric
+// ids for both, and the resources that had a short_id were deleted, so such an
+// id points at nothing. Without it the deploy looks the resource up by name
+// and creates it when it is gone. A Deployment's release went with it, so the
+// release record is dropped too. Release ids are still short_ids and are kept
+// on every Deployment whose id is numeric.
+func dropShortIDs(file []byte) []byte {
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(file, &doc) != nil {
+		return file
+	}
+	changed := false
+	for _, key := range []string{"environments", "deployments"} {
+		var records []map[string]json.RawMessage
+		if json.Unmarshal(doc[key], &records) != nil {
+			continue
+		}
+		dropped := false
+		for _, rec := range records {
+			id := bytes.TrimSpace(rec["id"])
+			if len(id) == 0 || id[0] != '"' {
+				continue
+			}
+			logger.Debug("Dropping a short_id from azion.json; the resource will be found or created by name",
+				zap.String("list", key), zap.ByteString("id", id))
+			delete(rec, "id")
+			delete(rec, "release")
+			dropped = true
+		}
+		if !dropped {
+			continue
+		}
+		raw, err := json.Marshal(records)
+		if err != nil {
+			return file
+		}
+		doc[key] = raw
+		changed = true
+	}
+	if !changed {
+		return file
+	}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return file
+	}
+	return out
 }
 
 // v4OnlyKeys are azion.json keys only the v4 format has. "workloads" is in

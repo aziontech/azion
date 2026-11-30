@@ -118,7 +118,7 @@ func (s *DeployStateV6) applyEnvironments(ctx context.Context) error {
 // "production" finds the account's "Production".
 func (s *DeployStateV6) findEnvironment(ctx context.Context, name string) (apiEnvironments.Environment, bool, error) {
 	for _, rec := range s.Conf.Environments {
-		if rec.Name == name && rec.ID != "" {
+		if rec.Name == name && rec.ID != 0 {
 			env, err := s.Clients.Environments.Get(ctx, rec.ID)
 			if err == nil {
 				return env, true, nil
@@ -212,7 +212,7 @@ func (s *DeployStateV6) manifestDeployment(name string) sdk.DeploymentCreateRequ
 }
 
 func (s *DeployStateV6) ensureDeployment(ctx context.Context, want sdk.DeploymentCreateRequest) (apiDeployments.Deployment, error) {
-	if rec := s.deploymentRecord(want.Name); rec.ID != "" {
+	if rec := s.deploymentRecord(want.Name); rec.ID != 0 {
 		d, err := s.Clients.Deployments.Get(ctx, rec.ID)
 		switch {
 		case err == nil:
