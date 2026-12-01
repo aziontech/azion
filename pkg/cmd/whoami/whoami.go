@@ -2,6 +2,7 @@ package whoami
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/MakeNowJust/heredoc"
 	msg "github.com/aziontech/azion-cli/messages/whoami"
@@ -60,7 +61,13 @@ func (cmd *WhoamiCmd) run() error {
 		return msg.ErrorNotLoggedIn
 	}
 
-	msg := fmt.Sprintf(" Client ID: %s\n Email: %s\n Active Profile: %s\n", settings.ClientId, settings.Email, activeProfile)
+	var b strings.Builder
+	fmt.Fprintf(&b, " Client ID: %s\n", settings.ClientId)
+	if v := cmd.F.APIVersion.String(); v != "" {
+		fmt.Fprintf(&b, " Account Version: %s\n", strings.TrimPrefix(v, "v"))
+	}
+	fmt.Fprintf(&b, " Email: %s\n Active Profile: %s\n", settings.Email, activeProfile)
+	msg := b.String()
 
 	whoamiOut := output.GeneralOutput{
 		Msg:   msg,
