@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	msg "github.com/aziontech/azion-cli/messages/whoami"
+	"github.com/aziontech/azion-cli/pkg/apiversion"
 	"github.com/aziontech/azion-cli/pkg/httpmock"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/pkg/testutils"
@@ -20,19 +21,45 @@ func TestWhoami(t *testing.T) {
 	tests := []struct {
 		name           string
 		tokenSettings  token.Settings
+		apiVersion     apiversion.Version
 		mockReadError  error
 		expectedOutput string
 		expectedError  error
 	}{
 		{
-			name: "whoami - logged in",
+			name: "whoami - logged in, account version 3",
 			tokenSettings: token.Settings{
 				Email:    "test@example.com",
 				ClientId: "abcd-1234",
 			},
-			mockReadError:  nil,
+			apiVersion:     apiversion.V3,
+			expectedOutput: " Client ID: abcd-1234\n Account Version: 3\n Email: test@example.com\n Active Profile: default\n",
+		},
+		{
+			name: "whoami - logged in, account version 4",
+			tokenSettings: token.Settings{
+				Email:    "test@example.com",
+				ClientId: "abcd-1234",
+			},
+			apiVersion:     apiversion.V4,
+			expectedOutput: " Client ID: abcd-1234\n Account Version: 4\n Email: test@example.com\n Active Profile: default\n",
+		},
+		{
+			name: "whoami - logged in, account version 6",
+			tokenSettings: token.Settings{
+				Email:    "test@example.com",
+				ClientId: "abcd-1234",
+			},
+			apiVersion:     apiversion.V6,
+			expectedOutput: " Client ID: abcd-1234\n Account Version: 6\n Email: test@example.com\n Active Profile: default\n",
+		},
+		{
+			name: "whoami - logged in, account version not resolved",
+			tokenSettings: token.Settings{
+				Email:    "test@example.com",
+				ClientId: "abcd-1234",
+			},
 			expectedOutput: " Client ID: abcd-1234\n Email: test@example.com\n Active Profile: default\n",
-			expectedError:  nil,
 		},
 		{
 			name: "whoami - not logged in",
@@ -62,6 +89,7 @@ func TestWhoami(t *testing.T) {
 
 			f, out, _ := testutils.NewFactory(mock)
 			f.Flags.NoColor = true
+			f.APIVersion = tt.apiVersion
 
 			whoamiCmd := &WhoamiCmd{
 				Io:           f.IOStreams,
