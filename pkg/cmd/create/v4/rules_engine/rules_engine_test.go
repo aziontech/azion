@@ -36,11 +36,19 @@ func TestNewCmd(t *testing.T) {
 		},
 		{
 			name:     "success phase response",
-			args:     []string{"--application-id", "1679423488", "--phase", "response", "--file", "./fixtures/create.json"},
+			args:     []string{"--application-id", "1679423488", "--phase", "response", "--file", "./fixtures/create_response.json"},
 			request:  httpmock.MatchAny,
 			response: httpmock.JSONFromFile("./fixtures/resp_phase_response.json"),
 			wantOut:  fmt.Sprintf(msg.OutputSuccess, 210543),
 			err:      false,
+		},
+		{
+			name:      "error behavior not valid for the response phase",
+			args:      []string{"--application-id", "1679423488", "--phase", "response", "--file", "./fixtures/create.json"},
+			request:   httpmock.MatchAny,
+			response:  httpmock.JSONFromFile("./fixtures/resp_phase_response.json"),
+			wantError: utils.ErrorUnmarshalReader.Error(),
+			err:       true,
 		},
 		{
 			name:      "error unmarshal file not exist",

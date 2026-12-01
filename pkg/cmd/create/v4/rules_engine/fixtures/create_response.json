@@ -1,0 +1,20 @@
+{
+    "name": "namefortesting",
+    "active": true,
+    "behaviors": [
+      {
+        "type": "enable_gzip"
+      }
+    ],
+    "criteria": [
+      [
+        {
+          "argument": "0",
+          "variable": "${arg_<name>}",
+          "conditional": "if",
+          "operator": "does_not_exist"
+        }
+      ]
+    ],
+    "description": "string"
+  }

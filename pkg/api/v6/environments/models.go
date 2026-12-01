@@ -13,7 +13,7 @@ const (
 
 // Environment is what the deploy needs from one.
 type Environment struct {
-	ID               string
+	ID               int64
 	Name             string
 	DeploymentPolicy string
 	VersionState     version.State

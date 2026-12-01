@@ -59,7 +59,7 @@ func (s *DeployStateV6) verifyDeploy(ctx context.Context) error {
 		}
 		for _, b := range aw.Bindings {
 			if !hasBinding(w, b.EnvironmentId, b.DeploymentId) {
-				diffs = append(diffs, fmt.Errorf("workload %q has no binding to Deployment %s in Environment %s", w.GetName(), b.DeploymentId, b.EnvironmentId))
+				diffs = append(diffs, fmt.Errorf("workload %q has no binding to Deployment %d in Environment %d", w.GetName(), b.DeploymentId, b.EnvironmentId))
 			}
 		}
 	}

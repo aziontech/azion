@@ -126,16 +126,16 @@ var siteManifest = map[string]any{
 const (
 	fnV  = "/workspace/functions/4/versions/F1"
 	appV = "/workspace/applications/1/versions/A1"
-	rel  = "/deployments/DEP00001/releases/REL00001"
+	rel  = "/deployments/201/releases/REL00001"
 )
 
 func release(state, role string) Response {
-	return JSON(Data(map[string]any{"id": "REL00001", "deployment_id": "DEP00001", "state": state, "traffic_role": role}))
+	return JSON(Data(map[string]any{"id": "REL00001", "deployment_id": 201, "state": state, "traffic_role": role}))
 }
 
 func hierarchy(appVersion string) Response {
 	return JSON(Data(map[string]any{
-		"deployment_id": "DEP00001", "active_release_id": "REL00001",
+		"deployment_id": 201, "active_release_id": "REL00001",
 		"resources": map[string]any{
 			"application": map[string]any{"resource_type": "application", "resource_id": "1", "resource_version": appVersion, "product_version": nil},
 			"firewall":    nil, "custom_page": nil,
@@ -163,26 +163,26 @@ func siteAPI() *API {
 	api.On("POST", appV+"/request_rules", JSON(Data(map[string]any{"id": 70, "name": "run"})))
 	api.On("POST", appV+"/build", Status(202))
 
-	api.On("GET", "/environments", JSON(Page(map[string]any{"id": "ENV00001", "name": "Production", "deployment_policy": "single_version"})))
+	api.On("GET", "/environments", JSON(Page(map[string]any{"id": 101, "name": "Production", "deployment_policy": "single_version"})))
 	api.On("GET", "/deployments", JSON(Page()))
-	api.On("POST", "/deployments", JSON(Data(map[string]any{"id": "DEP00001", "name": "site-deploy", "binding_policy": "FLEXIBLE", "deployment_policy": "single_version", "version_state": "ready"})))
+	api.On("POST", "/deployments", JSON(Data(map[string]any{"id": 201, "name": "site-deploy", "binding_policy": "FLEXIBLE", "deployment_policy": "single_version", "version_state": "ready"})))
 
-	api.On("POST", "/deployments/DEP00001/releases", JSON(Data(map[string]any{"id": "REL00001", "state": "draft"})))
+	api.On("POST", "/deployments/201/releases", JSON(Data(map[string]any{"id": "REL00001", "state": "draft"})))
 	api.On("POST", rel+"/build", JSON(Data(map[string]any{"id": "REL00001", "state": "queued"})))
 	api.On("GET", rel, release("building", "INACTIVE"), release("ready", "INACTIVE"), release("ready", "ACTIVE"))
 	api.On("POST", rel+"/activate", JSON(Data(map[string]any{"id": "REL00001", "state": "ready"})))
-	api.On("GET", "/deployments/DEP00001/resource_hierarchy", hierarchy("A1"))
+	api.On("GET", "/deployments/201/resource_hierarchy", hierarchy("A1"))
 
 	workload := map[string]any{
 		"id": 30, "name": "site", "workload_domain": "abc.azion.app",
-		"bindings": []any{map[string]any{"environment_id": "ENV00001", "deployment_id": "DEP00001", "domains": []any{map[string]any{"domain": "www.example.com"}}}},
+		"bindings": []any{map[string]any{"environment_id": 101, "deployment_id": 201, "domains": []any{map[string]any{"domain": "www.example.com"}}}},
 	}
 	api.On("GET", "/workspace/workloads", JSON(Page()))
 	api.On("POST", "/workspace/workloads", JSON(Data(workload)))
 	api.On("GET", "/workspace/workloads/30", JSON(Data(workload)))
 	// Read again right before the Workload binds them.
-	api.On("GET", "/environments/ENV00001", JSON(Data(map[string]any{"id": "ENV00001", "name": "Production", "deployment_policy": "single_version", "version_state": "ready"})))
-	api.On("GET", "/deployments/DEP00001", JSON(Data(map[string]any{"id": "DEP00001", "name": "site-deploy", "deployment_policy": "single_version", "version_state": "ready"})))
+	api.On("GET", "/environments/101", JSON(Data(map[string]any{"id": 101, "name": "Production", "deployment_policy": "single_version", "version_state": "ready"})))
+	api.On("GET", "/deployments/201", JSON(Data(map[string]any{"id": 201, "name": "site-deploy", "deployment_policy": "single_version", "version_state": "ready"})))
 	return api
 }
 
@@ -214,9 +214,9 @@ func TestDeployEndToEnd(t *testing.T) {
 	assert.Contains(t, out.String(), `function "fn" built successfully: version F1 is ready`)
 	assert.Contains(t, out.String(), `application "site" built successfully: version A1 is ready`)
 	assert.Equal(t, []contracts.AzionJsonV6Resource{{ID: 1, Name: "site", VersionID: "A1", VersionState: "ready"}}, conf.Applications)
-	assert.Equal(t, []contracts.AzionJsonV6Environment{{ID: "ENV00001", Name: "Production", Policy: "single_version"}}, conf.Environments)
+	assert.Equal(t, []contracts.AzionJsonV6Environment{{ID: 101, Name: "Production", Policy: "single_version"}}, conf.Environments)
 	assert.Equal(t, []contracts.AzionJsonV6Deployment{{
-		ID: "DEP00001", Name: "site-deploy", Policy: "single_version",
+		ID: 201, Name: "site-deploy", Policy: "single_version",
 		Release: contracts.AzionJsonV6Release{ID: "REL00001", State: "ready", Activated: true},
 	}}, conf.Deployments)
 	assert.Equal(t, []contracts.AzionJsonV6Workload{{ID: 30, Name: "site", Url: "https://www.example.com", WorkloadDomainUrl: "https://abc.azion.app"}}, conf.Workloads)
@@ -230,7 +230,7 @@ func TestDeployEndToEnd(t *testing.T) {
 
 	// The release names the version this run built of what it serves and of
 	// its dependencies (D7): the API does not add a missing dependency.
-	body := api.Bodies("POST", "/deployments/DEP00001/releases")[0]
+	body := api.Bodies("POST", "/deployments/201/releases")[0]
 	assert.Equal(t, []any{
 		map[string]any{"resource_id": float64(1), "resource_type": "application", "version_id": "A1"},
 		map[string]any{"resource_id": float64(4), "resource_type": "function", "version_id": "F1"},
@@ -245,7 +245,7 @@ func TestDeployEndToEnd(t *testing.T) {
 	assert.EqualValues(t, 60, rule["behaviors"].([]any)[0].(map[string]any)["attributes"].(map[string]any)["value"])
 
 	w := api.Bodies("POST", "/workspace/workloads")[0]
-	assert.Equal(t, []any{map[string]any{"environment_id": "ENV00001", "deployment_id": "DEP00001", "domains": []any{map[string]any{"domain": "www.example.com"}}}}, w["bindings"])
+	assert.Equal(t, []any{map[string]any{"environment_id": float64(101), "deployment_id": float64(201), "domains": []any{map[string]any{"domain": "www.example.com"}}}}, w["bindings"])
 
 	assert.Contains(t, out.String(), "queued → ready")
 	assert.Contains(t, out.String(), msg.V6DeploySuccessful)
@@ -270,7 +270,7 @@ func TestNoActivateStopsAfterTheReleaseBuild(t *testing.T) {
 	require.NoError(t, r.Run(context.Background()), api.Summary())
 
 	assert.Zero(t, api.Count("POST", rel+"/activate"))
-	assert.Zero(t, api.Count("GET", "/deployments/DEP00001/resource_hierarchy"))
+	assert.Zero(t, api.Count("GET", "/deployments/201/resource_hierarchy"))
 	assert.False(t, conf.Deployments[0].Release.Activated)
 	assert.Zero(t, api.Count("POST", "/workspace/workloads"), "no Workload change: nothing new is live")
 	assert.Contains(t, out.String(), "was built but not activated")
@@ -281,7 +281,7 @@ func TestMissingEnvironmentIsCreated(t *testing.T) {
 	project(t, siteManifest)
 	api := siteAPI()
 	api.On("GET", "/environments", JSON(Page()))
-	api.On("POST", "/environments", JSON(Data(map[string]any{"id": "ENV00001", "name": "Production", "deployment_policy": "single_version"})))
+	api.On("POST", "/environments", JSON(Data(map[string]any{"id": 101, "name": "Production", "deployment_policy": "single_version"})))
 	r, _, _ := runner(t, api, Options{})
 
 	require.NoError(t, r.Run(context.Background()), api.Summary())
@@ -294,7 +294,7 @@ func TestMissingEnvironmentIsCreated(t *testing.T) {
 func TestEnvironmentPolicyMismatchFails(t *testing.T) {
 	project(t, siteManifest)
 	api := siteAPI()
-	api.On("GET", "/environments", JSON(Page(map[string]any{"id": "ENV00001", "name": "Production", "deployment_policy": "versioned_urls"})))
+	api.On("GET", "/environments", JSON(Page(map[string]any{"id": 101, "name": "Production", "deployment_policy": "versioned_urls"})))
 	r, _, _ := runner(t, api, Options{})
 
 	assert.ErrorIs(t, r.Run(context.Background()), msg.ErrorV6PolicyImmutable)
@@ -437,7 +437,7 @@ func TestFailedReleaseIsDeleted(t *testing.T) {
 func TestHierarchyWithAnotherVersionFails(t *testing.T) {
 	project(t, siteManifest)
 	api := siteAPI()
-	api.On("GET", "/deployments/DEP00001/resource_hierarchy", hierarchy("A9"))
+	api.On("GET", "/deployments/201/resource_hierarchy", hierarchy("A9"))
 	r, _, _ := runner(t, api, Options{})
 
 	err := r.Run(context.Background())
@@ -449,8 +449,8 @@ func TestHierarchyWithAnotherVersionFails(t *testing.T) {
 func TestVerifyFailsWhenTheReleaseIsNotActive(t *testing.T) {
 	project(t, siteManifest)
 	api := siteAPI()
-	api.On("GET", "/deployments/DEP00001/resource_hierarchy", JSON(Data(map[string]any{
-		"deployment_id": "DEP00001", "active_release_id": "OTHER001",
+	api.On("GET", "/deployments/201/resource_hierarchy", JSON(Data(map[string]any{
+		"deployment_id": 201, "active_release_id": "OTHER001",
 		"resources": map[string]any{"application": nil, "firewall": nil, "custom_page": nil, "function": []any{}, "waf": []any{}, "connector": []any{}, "network_list": []any{}},
 	})))
 	r, _, out := runner(t, api, Options{})
@@ -466,9 +466,9 @@ func TestVerifyFailsWhenTheReleaseIsNotActive(t *testing.T) {
 func TestRecordedDeploymentIsReused(t *testing.T) {
 	project(t, siteManifest)
 	api := siteAPI()
-	api.On("GET", "/deployments/DEP00001", JSON(Data(map[string]any{"id": "DEP00001", "name": "mine", "deployment_policy": "single_version", "version_state": "ready"})))
+	api.On("GET", "/deployments/201", JSON(Data(map[string]any{"id": 201, "name": "mine", "deployment_policy": "single_version", "version_state": "ready"})))
 	r, conf, _ := runner(t, api, Options{})
-	conf.Deployments = []contracts.AzionJsonV6Deployment{{Name: "site-deploy", ID: "DEP00001"}}
+	conf.Deployments = []contracts.AzionJsonV6Deployment{{Name: "site-deploy", ID: 201}}
 
 	require.NoError(t, r.Run(context.Background()), api.Summary())
 
@@ -518,33 +518,33 @@ func TestDryRunWithAV4Manifest(t *testing.T) {
 // A deploy to one Environment keeps the Workload's bindings to the others.
 func TestWorkloadKeepsOtherEnvironmentsBindings(t *testing.T) {
 	existing := &sdk.Workload{Bindings: []sdk.WorkloadBinding{
-		{EnvironmentId: "STAGING1", DeploymentId: "DEPSTAGE"},
-		{EnvironmentId: "ENV00001", DeploymentId: "OLD"},
+		{EnvironmentId: 102, DeploymentId: 202},
+		{EnvironmentId: 101, DeploymentId: 299},
 	}}
 	existing.SetName("site")
-	ours := []sdk.WorkloadBindingRequest{{EnvironmentId: "ENV00001", DeploymentId: "DEP00001"}}
+	ours := []sdk.WorkloadBindingRequest{{EnvironmentId: 101, DeploymentId: 201}}
 
 	req, err := workloadRequest(existing, contracts.ManifestV6Workload{Name: "site"}, ours)
 
 	require.NoError(t, err)
 	require.Len(t, req.Bindings, 2)
-	assert.Equal(t, "STAGING1", req.Bindings[0].EnvironmentId)
-	assert.Equal(t, "DEPSTAGE", req.Bindings[0].DeploymentId)
-	assert.Equal(t, "DEP00001", req.Bindings[1].DeploymentId)
+	assert.Equal(t, int64(102), req.Bindings[0].EnvironmentId)
+	assert.Equal(t, int64(202), req.Bindings[0].DeploymentId)
+	assert.Equal(t, int64(201), req.Bindings[1].DeploymentId)
 }
 
 // The API generates an azion.run domain for a binding sent without one; the
 // deploy shows it instead of the internal workload_domain.
 func TestWorkloadURLIsTheGeneratedBindingDomain(t *testing.T) {
 	w := sdk.Workload{Bindings: []sdk.WorkloadBinding{
-		{EnvironmentId: "STAGING1", DeploymentId: "DEPSTAGE", Domains: []sdk.PatchedWorkloadBindingRequestDomainsInner{{Domain: "staging.azion.run"}}},
-		{EnvironmentId: "ENV00001", DeploymentId: "DEP00001", Domains: []sdk.PatchedWorkloadBindingRequestDomainsInner{
+		{EnvironmentId: 102, DeploymentId: 202, Domains: []sdk.PatchedWorkloadBindingRequestDomainsInner{{Domain: "staging.azion.run"}}},
+		{EnvironmentId: 101, DeploymentId: 201, Domains: []sdk.PatchedWorkloadBindingRequestDomainsInner{
 			{Domain: "rafael-umann-bak6agq8.azion.run"}, {Domain: "other.azion.run"},
 		}},
 	}}
 	w.SetWorkloadDomain("cyckzr8pef4.zone.azionedge.net")
 	w.SetWorkloadDomainAllowAccess(true)
-	ours := []sdk.WorkloadBindingRequest{{EnvironmentId: "ENV00001", DeploymentId: "DEP00001"}}
+	ours := []sdk.WorkloadBindingRequest{{EnvironmentId: 101, DeploymentId: 201}}
 
 	assert.Equal(t, "https://rafael-umann-bak6agq8.azion.run", workloadURL(w, ours))
 }
@@ -553,15 +553,15 @@ func TestWorkloadURLFallsBackToTheRequestDomains(t *testing.T) {
 	w := sdk.Workload{}
 	w.SetWorkloadDomain("cyckzr8pef4.zone.azionedge.net")
 	w.SetWorkloadDomainAllowAccess(true)
-	ours := []sdk.WorkloadBindingRequest{{EnvironmentId: "ENV00001", DeploymentId: "DEP00001",
+	ours := []sdk.WorkloadBindingRequest{{EnvironmentId: 101, DeploymentId: 201,
 		Domains: []sdk.PatchedWorkloadBindingRequestDomainsInner{{Domain: "www.example.com"}}}}
 
 	assert.Equal(t, "https://www.example.com", workloadURL(w, ours))
 }
 
 func TestWorkloadDomainIsRecordedWhenItExists(t *testing.T) {
-	ours := []sdk.WorkloadBindingRequest{{EnvironmentId: "ENV00001", DeploymentId: "DEP00001"}}
-	w := sdk.Workload{Bindings: []sdk.WorkloadBinding{{EnvironmentId: "ENV00001", DeploymentId: "DEP00001",
+	ours := []sdk.WorkloadBindingRequest{{EnvironmentId: 101, DeploymentId: 201}}
+	w := sdk.Workload{Bindings: []sdk.WorkloadBinding{{EnvironmentId: 101, DeploymentId: 201,
 		Domains: []sdk.PatchedWorkloadBindingRequestDomainsInner{{Domain: "site.azion.run"}}}}}
 	w.SetWorkloadDomain("cyckzr8pef4.zone.azionedge.net")
 
@@ -730,30 +730,30 @@ func TestRefusedReleaseBuildIsDeleted(t *testing.T) {
 func TestWorkloadWaitsUntilItsBindingsAreBindable(t *testing.T) {
 	project(t, siteManifest)
 	api := siteAPI()
-	api.On("GET", "/deployments/DEP00001",
-		JSON(Data(map[string]any{"id": "DEP00001", "name": "site-deploy", "version_state": "draft"})),
-		JSON(Data(map[string]any{"id": "DEP00001", "name": "site-deploy", "version_state": "DRAFT"})),
-		JSON(Data(map[string]any{"id": "DEP00001", "name": "site-deploy", "version_state": "building"})))
+	api.On("GET", "/deployments/201",
+		JSON(Data(map[string]any{"id": 201, "name": "site-deploy", "version_state": "draft"})),
+		JSON(Data(map[string]any{"id": 201, "name": "site-deploy", "version_state": "DRAFT"})),
+		JSON(Data(map[string]any{"id": 201, "name": "site-deploy", "version_state": "building"})))
 	r, _, out := runner(t, api, Options{})
 
 	require.NoError(t, r.Run(context.Background()), api.Summary())
 
-	assert.Equal(t, 3, api.Count("GET", "/deployments/DEP00001"), "polled until building")
-	assert.Equal(t, 1, api.Count("GET", "/environments/ENV00001"), "already ready: read once")
+	assert.Equal(t, 3, api.Count("GET", "/deployments/201"), "polled until building")
+	assert.Equal(t, 1, api.Count("GET", "/environments/101"), "already ready: read once")
 	assert.Equal(t, 1, api.Count("POST", "/workspace/workloads"))
-	assert.Contains(t, out.String(), `Waiting for Deployment "site-deploy" (DEP00001) before binding it to the Workload: it is draft`)
+	assert.Contains(t, out.String(), `Waiting for Deployment "site-deploy" (201) before binding it to the Workload: it is draft`)
 }
 
 func TestWorkloadIsNotSavedWhenABindingFailed(t *testing.T) {
 	project(t, siteManifest)
 	api := siteAPI()
-	api.On("GET", "/environments/ENV00001", JSON(Data(map[string]any{"id": "ENV00001", "name": "Production", "version_state": "error"})))
+	api.On("GET", "/environments/101", JSON(Data(map[string]any{"id": 101, "name": "Production", "version_state": "error"})))
 	r, _, _ := runner(t, api, Options{})
 
 	err := r.Run(context.Background())
 
 	require.ErrorIs(t, err, msg.ErrorV6NotBindable)
-	assert.Contains(t, err.Error(), `Environment "Production" (ENV00001) is error`)
+	assert.Contains(t, err.Error(), `Environment "Production" (101) is error`)
 	assert.Zero(t, api.Count("POST", "/workspace/workloads"))
 }
 
@@ -761,7 +761,7 @@ func TestWorkloadIsNotSavedWhenABindingFailed(t *testing.T) {
 func siteWorkload(state string) map[string]any {
 	return map[string]any{
 		"id": 30, "name": "site", "workload_domain": "abc.azion.app", "version_id": "W1", "version_state": state,
-		"bindings": []any{map[string]any{"environment_id": "ENV00001", "deployment_id": "DEP00001", "domains": []any{map[string]any{"domain": "www.example.com"}}}},
+		"bindings": []any{map[string]any{"environment_id": 101, "deployment_id": 201, "domains": []any{map[string]any{"domain": "www.example.com"}}}},
 	}
 }
 

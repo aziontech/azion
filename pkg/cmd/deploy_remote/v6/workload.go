@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -135,7 +136,7 @@ func (s *DeployStateV6) waitWorkload(ctx context.Context, w sdk.Workload) (sdk.W
 // building or ready, and a Deployment leaves draft only once a release of it
 // is activated, so each is read again here, right before the Workload is saved.
 func (s *DeployStateV6) waitBindable(ctx context.Context, bindings []sdk.WorkloadBindingRequest) error {
-	seenEnv, seenDep := map[string]bool{}, map[string]bool{}
+	seenEnv, seenDep := map[int64]bool{}, map[int64]bool{}
 	for _, b := range bindings {
 		if id := b.EnvironmentId; !seenEnv[id] {
 			seenEnv[id] = true
@@ -161,14 +162,14 @@ func (s *DeployStateV6) waitBindable(ctx context.Context, bindings []sdk.Workloa
 
 // waitUntilBindable polls one Environment or Deployment until it is bindable.
 // It says so only when it has to wait, and fails when the version failed.
-func (s *DeployStateV6) waitUntilBindable(ctx context.Context, kind, name, id string, read func(context.Context) (version.State, error)) error {
+func (s *DeployStateV6) waitUntilBindable(ctx context.Context, kind, name string, id int64, read func(context.Context) (version.State, error)) error {
 	told := false
 	state, err := poll.Until(ctx, s.pollOptions(), read, func(st version.State) (bool, error) {
 		if st.Bindable() {
 			return true, nil
 		}
 		if st.Failed() {
-			return true, fmt.Errorf("%s %q (%s) is %s: %w", kind, name, id, st, msg.ErrorV6NotBindable)
+			return true, fmt.Errorf("%s %q (%d) is %s: %w", kind, name, id, st, msg.ErrorV6NotBindable)
 		}
 		if !told {
 			told = true
@@ -180,9 +181,9 @@ func (s *DeployStateV6) waitUntilBindable(ctx context.Context, kind, name, id st
 	case err == nil, errors.Is(err, msg.ErrorV6NotBindable):
 		return err
 	case errors.Is(err, poll.ErrTimeout):
-		return fmt.Errorf("%s %q (%s) is still %s, and a Workload can be bound only to one that is queued, building or ready: %w", kind, name, id, state, err)
+		return fmt.Errorf("%s %q (%d) is still %s, and a Workload can be bound only to one that is queued, building or ready: %w", kind, name, id, state, err)
 	default:
-		return fmt.Errorf("could not read %s %q (%s) before binding it to the Workload: %w", kind, name, id, err)
+		return fmt.Errorf("could not read %s %q (%d) before binding it to the Workload: %w", kind, name, id, err)
 	}
 }
 
@@ -246,7 +247,7 @@ func (s *DeployStateV6) findWorkload(ctx context.Context, name string) (*sdk.Wor
 // other Environments.
 func workloadRequest(existing *sdk.Workload, wm contracts.ManifestV6Workload, ours []sdk.WorkloadBindingRequest) (sdk.WorkloadRequest, error) {
 	req := sdk.WorkloadRequest{}
-	touched := map[string]bool{}
+	touched := map[int64]bool{}
 	for _, b := range ours {
 		touched[b.EnvironmentId] = true
 	}
@@ -294,7 +295,7 @@ func workloadRequest(existing *sdk.Workload, wm contracts.ManifestV6Workload, ou
 // response, not the request, holds it. The request's domains are the fallback
 // for a response without bindings, and the workload_domain the last one.
 func workloadURL(w sdk.Workload, ours []sdk.WorkloadBindingRequest) string {
-	published := map[string]bool{}
+	published := map[int64]bool{}
 	for _, b := range ours {
 		published[b.EnvironmentId] = true
 	}
@@ -328,7 +329,7 @@ func recordedWorkload(w sdk.Workload, name string, ours []sdk.WorkloadBindingReq
 }
 
 // hasBinding reports whether the Workload serves deploymentID in envID.
-func hasBinding(w sdk.Workload, envID, deploymentID string) bool {
+func hasBinding(w sdk.Workload, envID, deploymentID int64) bool {
 	for _, b := range w.GetBindings() {
 		if b.EnvironmentId == envID && b.DeploymentId == deploymentID {
 			return true
@@ -346,20 +347,20 @@ func (s *DeployStateV6) target(deploymentName string) *releaseTarget {
 	return nil
 }
 
-func (s *DeployStateV6) deploymentName(id string) string {
+func (s *DeployStateV6) deploymentName(id int64) string {
 	for _, t := range s.Targets {
 		if t.Deployment.ID == id {
 			return t.Name
 		}
 	}
-	return id
+	return strconv.FormatInt(id, 10)
 }
 
-func (s *DeployStateV6) environmentName(id string) string {
+func (s *DeployStateV6) environmentName(id int64) string {
 	for name, e := range s.Environments {
 		if e.ID == id {
 			return name
 		}
 	}
-	return id
+	return strconv.FormatInt(id, 10)
 }

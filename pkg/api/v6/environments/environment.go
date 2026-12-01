@@ -2,6 +2,7 @@ package environments
 
 import (
 	"context"
+	"strconv"
 
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
 
@@ -40,11 +41,11 @@ func (c *Client) FindByName(ctx context.Context, name string) (Environment, bool
 }
 
 // Get reads one Environment.
-func (c *Client) Get(ctx context.Context, id string) (Environment, error) {
+func (c *Client) Get(ctx context.Context, id int64) (Environment, error) {
 	logger.Debug("Get Environment")
 
 	res, httpResp, err := c.apiClient.EnvironmentsAPI.
-		RetrieveEnvironment(ctx, id).Execute()
+		RetrieveEnvironment(ctx, strconv.FormatInt(id, 10)).Execute()
 	if err != nil {
 		errBody := ""
 		if httpResp != nil {

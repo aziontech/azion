@@ -18,7 +18,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-const rel = "/deployments/DEP00001/releases"
+const rel = "/deployments/201/releases"
 
 func TestReleaseLifecycle(t *testing.T) {
 	api := &v6test.API{}
@@ -29,21 +29,21 @@ func TestReleaseLifecycle(t *testing.T) {
 	c := NewClient(api.Client(), v6test.URL, "t")
 	ctx := context.Background()
 
-	r, err := c.CreateRelease(ctx, "DEP00001", []ReleaseResource{{ResourceID: 1, ResourceType: "application", VersionID: "latest"}}, OriginCLI)
+	r, err := c.CreateRelease(ctx, 201, []ReleaseResource{{ResourceID: 1, ResourceType: "application", VersionID: "latest"}}, OriginCLI)
 	require.NoError(t, err)
 	assert.Equal(t, version.Draft, r.State)
 	body := api.Bodies("POST", rel)[0]
 	assert.Equal(t, []any{map[string]any{"resource_id": float64(1), "resource_type": "application", "version_id": "latest"}}, body["resources"])
 	assert.Equal(t, "cli", body["origin"].(map[string]any)["type"])
 
-	r, err = c.BuildRelease(ctx, "DEP00001", "REL00001")
+	r, err = c.BuildRelease(ctx, 201, "REL00001")
 	require.NoError(t, err)
 	assert.Equal(t, version.Queued, r.State)
 
-	_, err = c.ActivateRelease(ctx, "DEP00001", "REL00001")
+	_, err = c.ActivateRelease(ctx, 201, "REL00001")
 	require.NoError(t, err)
 
-	r, err = c.GetRelease(ctx, "DEP00001", "REL00001")
+	r, err = c.GetRelease(ctx, 201, "REL00001")
 	require.NoError(t, err)
 	assert.Equal(t, RoleActive, r.TrafficRole)
 	assert.Equal(t, "T", r.TraceID)
@@ -54,8 +54,8 @@ func TestHierarchyFlattensEveryResourceType(t *testing.T) {
 	entry := func(kind, id, v string) map[string]any {
 		return map[string]any{"resource_type": kind, "resource_id": id, "resource_version": v, "product_version": nil}
 	}
-	api.On("GET", "/deployments/DEP00001/resource_hierarchy", v6test.JSON(v6test.Data(map[string]any{
-		"deployment_id": "DEP00001", "active_release_id": "REL00001",
+	api.On("GET", "/deployments/201/resource_hierarchy", v6test.JSON(v6test.Data(map[string]any{
+		"deployment_id": 201, "active_release_id": "REL00001",
 		"resources": map[string]any{
 			"application": entry("application", "1", "A1"), "firewall": nil, "custom_page": nil,
 			"function": []any{entry("function", "4", "F1")}, "waf": []any{}, "connector": []any{}, "network_list": []any{},
@@ -63,7 +63,7 @@ func TestHierarchyFlattensEveryResourceType(t *testing.T) {
 	})))
 	c := NewClient(api.Client(), v6test.URL, "t")
 
-	h, err := c.Hierarchy(context.Background(), "DEP00001")
+	h, err := c.Hierarchy(context.Background(), 201)
 
 	require.NoError(t, err)
 	assert.Equal(t, "REL00001", h.ActiveReleaseID)

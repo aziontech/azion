@@ -2,6 +2,7 @@ package deployments
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/version"
 	"github.com/aziontech/azion-cli/pkg/logger"
@@ -10,11 +11,11 @@ import (
 )
 
 // Hierarchy reads which resource versions the Deployment serves.
-func (c *Client) Hierarchy(ctx context.Context, deploymentID string) (Hierarchy, error) {
+func (c *Client) Hierarchy(ctx context.Context, deploymentID int64) (Hierarchy, error) {
 	logger.Debug("Get Deployment resource hierarchy")
 
 	res, httpResp, err := c.usage.
-		RetrieveDeploymentResourceHierarchy(ctx, deploymentID).Execute()
+		RetrieveDeploymentResourceHierarchy(ctx, strconv.FormatInt(deploymentID, 10)).Execute()
 	if err != nil {
 		errBody := ""
 		if httpResp != nil {

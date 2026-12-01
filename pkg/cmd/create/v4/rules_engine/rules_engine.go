@@ -81,6 +81,9 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				request := api.CreateRulesEngineRequest{}
 
 				err := utils.FlagFileUnmarshalJSON(fields.Path, &request)
+				if err == nil {
+					err = api.ValidateBehaviors(request.Behaviors)
+				}
 				if err != nil {
 					logger.Debug("Error while parsing <"+fields.Path+"> file", zap.Error(err))
 					return utils.ErrorUnmarshalReader
@@ -94,6 +97,9 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				request := api.CreateRulesEngineResponse{}
 
 				err := utils.FlagFileUnmarshalJSON(fields.Path, &request)
+				if err == nil {
+					err = api.ValidateBehaviors(request.Behaviors)
+				}
 				if err != nil {
 					logger.Debug("Error while parsing <"+fields.Path+"> file", zap.Error(err))
 					return utils.ErrorUnmarshalReader

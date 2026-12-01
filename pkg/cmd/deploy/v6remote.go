@@ -103,12 +103,12 @@ func saveResultV6(body []byte, cmd *DeployCmd) error {
 	}
 
 	if azion := bytes.TrimSpace(res.Result.Azion); len(azion) > 0 && !bytes.Equal(azion, []byte("null")) {
-		var conf contracts.AzionApplicationOptionsV6
-		if err := json.Unmarshal(azion, &conf); err != nil {
+		conf, err := utils.UnmarshalAzionJsonV6(azion)
+		if err != nil {
 			logger.Debug("Error unmarshalling the azion.json of the remote deploy", zap.Error(err))
-			return utils.ErrorUnmarshalAzionJsonFile
+			return err
 		}
-		if err := utils.WriteAzionJsonContentV6(&conf, cmd.ProjectConf); err != nil {
+		if err := utils.WriteAzionJsonContentV6(conf, cmd.ProjectConf); err != nil {
 			return err
 		}
 	}

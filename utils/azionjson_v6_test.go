@@ -23,7 +23,7 @@ func TestAzionJsonV6RoundTrip(t *testing.T) {
 	conf := &contracts.AzionApplicationOptionsV6{
 		Name:         "site",
 		Applications: []contracts.AzionJsonV6Resource{{ID: 1, Name: "site", VersionID: "A1", VersionState: "ready"}},
-		Deployments:  []contracts.AzionJsonV6Deployment{{Name: "site-deploy", ID: "DEP00001", Release: contracts.AzionJsonV6Release{ID: "R", Activated: true}}},
+		Deployments:  []contracts.AzionJsonV6Deployment{{Name: "site-deploy", ID: 201, Release: contracts.AzionJsonV6Release{ID: "R", Activated: true}}},
 	}
 	require.NoError(t, WriteAzionJsonContentV6(conf, "azion"))
 
@@ -57,4 +57,35 @@ func TestAzionJsonV6ReadsAV4Project(t *testing.T) {
 		Name: "genuinely-chevalgrand", Bucket: "b1", Preset: "eleventy", Env: "production", Prefix: "p1",
 		RotatePrefix: &rotate,
 	}, got, "v4 ids are dropped and not-first-run is reset so the v6 placeholders get replaced")
+}
+
+// Environments and Deployments used to have short_ids. Those resources were
+// deleted when the API moved them to numeric ids, so a short_id in azion.json
+// is dropped, along with the release of that Deployment, and the deploy finds
+// or creates them by name. Numeric ids, and the release ids, which are still
+// short_ids, are kept.
+func TestAzionJsonV6DropsShortIDs(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	t.Chdir(t.TempDir())
+	require.NoError(t, os.MkdirAll("azion", 0755))
+	old := `{"name":"site","not-first-run":true,
+	"environments":[{"id":"AXK29QMP","name":"Production","policy":"single_version"},{"id":102,"name":"Staging"}],
+	"deployments":[{"id":"BQZ71KDM","name":"site-deploy","release":{"id":"REL00001","state":"ready","activated":true}},
+		{"id":202,"name":"staging-deploy","release":{"id":"REL00002","state":"ready"}}],
+	"applications":[{"id":1,"name":"site","version-id":"A1"}]}`
+	require.NoError(t, os.WriteFile(filepath.Join("azion", "azion.json"), []byte(old), 0644))
+
+	got, err := GetAzionJsonContentV6("azion")
+	require.NoError(t, err)
+	assert.Equal(t, "site", got.Name)
+	assert.True(t, got.NotFirstRun)
+	assert.Equal(t, []contracts.AzionJsonV6Environment{
+		{Name: "Production", Policy: "single_version"},
+		{ID: 102, Name: "Staging"},
+	}, got.Environments)
+	assert.Equal(t, []contracts.AzionJsonV6Deployment{
+		{Name: "site-deploy"},
+		{ID: 202, Name: "staging-deploy", Release: contracts.AzionJsonV6Release{ID: "REL00002", State: "ready"}},
+	}, got.Deployments)
+	assert.Equal(t, []contracts.AzionJsonV6Resource{{ID: 1, Name: "site", VersionID: "A1"}}, got.Applications)
 }
