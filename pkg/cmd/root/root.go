@@ -9,6 +9,7 @@ import (
 	"github.com/MakeNowJust/heredoc"
 	msg "github.com/aziontech/azion-cli/messages/root"
 	"github.com/aziontech/azion-cli/pkg/cmdregistry"
+	"github.com/aziontech/azion-cli/pkg/config"
 	"github.com/aziontech/azion-cli/pkg/metric"
 	"github.com/aziontech/azion-cli/pkg/output"
 	"github.com/aziontech/azion-cli/pkg/schedule"
@@ -63,8 +64,30 @@ func (fact *factoryRoot) persistentPreRunE(cmd *cobra.Command, _ []string) error
 		return err
 	}
 
+	// The pre-command check validated --token and saved it, but the factory's
+	// Config still holds the credential read at startup, which every API
+	// client asks for. From here on this invocation uses the validated one,
+	// the scheduled jobs included.
+	if fact.tokenFlag != "" {
+		fact.factory.Config = invocationToken{Config: fact.factory.Config, token: fact.tokenFlag}
+	}
+
 	fact.execSchedules(fact.factory)
 	return nil
+}
+
+// invocationToken answers "token" with the credential this invocation was
+// given with --token and leaves every other key to the Config it wraps.
+type invocationToken struct {
+	config.Config
+	token string
+}
+
+func (c invocationToken) GetString(key string) string {
+	if key == "token" {
+		return c.token
+	}
+	return c.Config.GetString(key)
 }
 
 func (fact *factoryRoot) runE(cmd *cobra.Command, _ []string) error {
