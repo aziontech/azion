@@ -32,9 +32,12 @@ func factory(api *v6test.API) (*cmdutil.Factory, *bytes.Buffer) {
 	}, out
 }
 
+// notEmpty is the API's answer to deleting a bucket that holds objects, as
+// captured from the v6 API: a 400 with code 17006.
 func notEmpty() v6test.Response {
-	return v6test.Status(http.StatusConflict, map[string]any{"errors": []map[string]any{{
-		"detail": "Unable to delete a non-empty bucket. Additionally, objects deleted within the last 24 hours are also taken into consideration",
+	return v6test.Status(http.StatusBadRequest, map[string]any{"errors": []map[string]any{{
+		"code": "17006", "title": "Cannot Delete Non Empty Bucket", "status": "400",
+		"detail": "Unable to delete a non-empty bucket. Additionally, objects deleted within the last 24 hours are also taken into consideration.",
 	}}})
 }
 
@@ -122,6 +125,24 @@ func TestDeleteBucketOtherErrorIsReturned(t *testing.T) {
 	assert.False(t, asked)
 	assert.Empty(t, scheduled)
 	assert.Equal(t, 0, api.Count("GET", buckets+"/site/objects"))
+}
+
+// A refusal that only reads like the not-empty one must not empty the bucket,
+// even with --force.
+func TestDeleteBucketLookalikeRefusalDeletesNoObject(t *testing.T) {
+	api := &v6test.API{}
+	api.On("DELETE", buckets+"/site", v6test.Status(http.StatusConflict, map[string]any{"errors": []map[string]any{{
+		"detail": "Cannot delete a bucket referenced by another resource. References: my-non-empty-site (id: 239486)",
+	}}}))
+
+	scheduled, asked, _, err := runBucket(t, api, true, "--name", "site", "--force")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "referenced by another resource")
+	assert.False(t, asked)
+	assert.Empty(t, scheduled)
+	assert.Equal(t, 0, api.Count("GET", buckets+"/site/objects"), "no object may be listed or deleted")
+	assert.Equal(t, 1, api.Count("DELETE", buckets+"/site"))
 }
 
 func TestDeleteObject(t *testing.T) {

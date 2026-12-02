@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,9 +16,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// notEmpty is the API's answer to deleting a bucket that holds objects, as
+// captured from the v6 API: a 400 with code 17006.
 func notEmpty() v6test.Response {
-	return v6test.Status(http.StatusConflict, map[string]any{"errors": []map[string]any{{
-		"detail": "Unable to delete a non-empty bucket. Additionally, objects deleted within the last 24 hours are also taken into consideration",
+	return v6test.Status(http.StatusBadRequest, map[string]any{"errors": []map[string]any{{
+		"code": "17006", "title": "Cannot Delete Non Empty Bucket", "status": "400",
+		"detail": "Unable to delete a non-empty bucket. Additionally, objects deleted within the last 24 hours are also taken into consideration.",
 	}}})
 }
 
@@ -54,23 +58,50 @@ func TestUpdateBucketSendsOnlyTheAccess(t *testing.T) {
 	assert.Equal(t, []map[string]any{{"workloads_access": "restricted"}}, api.Bodies("PATCH", buckets+"/site"))
 }
 
-// The 409 a non-empty bucket gets must stay recognisable: the delete command
-// empties the bucket, or schedules its deletion, on that error alone.
+// The not-empty refusal must stay recognisable: the delete command empties
+// the bucket, or schedules its deletion, on that error alone.
 func TestDeleteBucketNotEmptyIsRecognised(t *testing.T) {
 	api := &v6test.API{}
 	api.On("DELETE", buckets+"/full", notEmpty())
 
 	err := client(api).DeleteBucket(context.Background(), "full")
 
-	require.Error(t, err)
-	assert.True(t, IsBucketNotEmpty(err), "got %v", err)
-	assert.False(t, errors.Is(err, utils.ErrorNameInUse), "a non-empty bucket is not a name in use")
+	require.ErrorIs(t, err, ErrBucketNotEmpty)
+	assert.True(t, IsBucketNotEmpty(err))
+	assert.Contains(t, err.Error(), "Unable to delete a non-empty bucket")
+}
+
+// Only the API's code identifies the refusal. A refusal for another reason
+// whose text happens to say "non-empty" must not be mistaken for it: the
+// command would delete the bucket's objects on it.
+func TestDeleteBucketLookalikeIsNotRecognised(t *testing.T) {
+	for name, res := range map[string]v6test.Response{
+		"conflict naming a resource": v6test.Status(http.StatusConflict, map[string]any{"errors": []map[string]any{{
+			"detail": "Cannot delete a bucket referenced by another resource. References: my-non-empty-site (id: 239486)",
+		}}}),
+		"400 with another code": v6test.Status(http.StatusBadRequest, map[string]any{"errors": []map[string]any{{
+			"code": "10001", "detail": "bucket is not empty enough",
+		}}}),
+		"not-empty code on a 5xx": v6test.Status(http.StatusBadGateway, map[string]any{"errors": []map[string]any{{
+			"code": "17006",
+		}}}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			api := &v6test.API{}
+			api.On("DELETE", buckets+"/site", res)
+
+			err := client(api).DeleteBucket(context.Background(), "site")
+
+			require.Error(t, err)
+			assert.False(t, IsBucketNotEmpty(err), "got %v", err)
+		})
+	}
 }
 
 func TestIsBucketNotEmpty(t *testing.T) {
 	assert.False(t, IsBucketNotEmpty(nil))
-	assert.False(t, IsBucketNotEmpty(utils.ErrorNotFound404))
-	assert.True(t, IsBucketNotEmpty(errors.New("bucket is not empty")))
+	assert.False(t, IsBucketNotEmpty(errors.New("bucket is not empty")), "text alone does not count")
+	assert.True(t, IsBucketNotEmpty(fmt.Errorf("wrapped: %w", ErrBucketNotEmpty)))
 }
 
 func TestDeleteAllObjectsFollowsPagesAndSkipsFolders(t *testing.T) {

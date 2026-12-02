@@ -1,16 +1,19 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
-	"strings"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/version"
 	"github.com/aziontech/azion-cli/pkg/contracts"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/utils"
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
+	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
 )
 
@@ -76,26 +79,54 @@ func (c *Client) UpdateBucket(ctx context.Context, name, workloadsAccess string)
 }
 
 // DeleteBucket deletes the bucket called name. The API refuses a bucket that
-// still holds objects, or held some in the last 24 hours; IsBucketNotEmpty
-// recognises that refusal.
+// still holds objects, or held some in the last 24 hours; that refusal comes
+// back wrapping ErrBucketNotEmpty.
 func (c *Client) DeleteBucket(ctx context.Context, name string) error {
 	logger.Debug("Deleting bucket", zap.String("name", name))
 
 	httpResp, err := c.apiClient.StorageBucketsAPI.DeleteBucket(ctx, name).Execute()
 	if err != nil {
+		if detail, ok := notEmptyRefusal(httpResp); ok {
+			return fmt.Errorf("%w: %s", ErrBucketNotEmpty, detail)
+		}
 		return apiError("deleting the bucket", httpResp, err)
 	}
 	return nil
 }
 
+// ErrBucketNotEmpty is the API refusing to delete a bucket because it holds
+// objects, or held some in the last 24 hours.
+var ErrBucketNotEmpty = errors.New("the bucket is not empty")
+
+// codeBucketNotEmpty is the API's error code for that refusal. It comes with
+// a 400, and the code is what identifies it: the status is shared with other
+// refusals, and the message is free text that may also carry resource names.
+const codeBucketNotEmpty = "17006"
+
+// notEmptyRefusal reports whether resp is the not-empty refusal, with the
+// API's detail. The body is rewound for whoever reads it next.
+func notEmptyRefusal(resp *http.Response) (string, bool) {
+	if resp == nil || resp.Body == nil || resp.StatusCode < 400 || resp.StatusCode >= 500 {
+		return "", false
+	}
+	data, err := io.ReadAll(resp.Body)
+	resp.Body = io.NopCloser(bytes.NewReader(data))
+	if err != nil {
+		return "", false
+	}
+	for _, e := range gjson.GetBytes(data, "errors").Array() {
+		if e.Get("code").String() == codeBucketNotEmpty {
+			logger.Debug("Bucket is not empty", zap.String("detail", e.Get("detail").String()))
+			return e.Get("detail").String(), true
+		}
+	}
+	return "", false
+}
+
 // IsBucketNotEmpty reports whether err is the API refusing to delete a bucket
 // because it is not empty.
 func IsBucketNotEmpty(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "non-empty") || strings.Contains(msg, "not empty")
+	return errors.Is(err, ErrBucketNotEmpty)
 }
 
 // errEmptyKey guards the object calls: an empty key would address the bucket
