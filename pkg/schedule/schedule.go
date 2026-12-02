@@ -155,14 +155,6 @@ func ExecSchedules(factory *cmdutil.Factory) {
 		var here string
 		if target := targets[s.Kind]; target != nil {
 			here = target(factory)
-			// Legacy deletions written by released CLIs carry no target. They
-			// are bound to the first account that sees them, before the due
-			// check, so a token switched later (--token is saved to the
-			// profile) never inherits them. The root runs the schedules with
-			// the account read at startup before any --token takes over.
-			if s.Target == "" && s.Kind == DELETE_BUCKET {
-				s.Target = here
-			}
 		}
 
 		// A schedule that is not due yet is kept for a later run. Dropping it
@@ -175,8 +167,12 @@ func ExecSchedules(factory *cmdutil.Factory) {
 		if targets[s.Kind] != nil {
 			switch s.Target {
 			case "":
-				// Nothing tells where it was scheduled, so it cannot be run
-				// safely; only unreleased builds wrote such v6 entries.
+				// Nothing records the account and endpoint that scheduled it
+				// (released CLIs wrote legacy entries this way), so it is
+				// never run. Guessing one, such as the account of the first
+				// run that sees it, could delete a same-named bucket where
+				// nothing was scheduled. The base CLI dropped such entries
+				// on the next command anyway.
 				logger.Debug("Dropping a schedule without a target", zap.String("name", s.Name))
 				continue
 			case here:

@@ -183,10 +183,10 @@ func legacyFactory(api *legacyAPI, tok string) *cmdutil.Factory {
 	}
 }
 
-// Legacy deletions written by released CLIs have no target. The first
-// account to see one binds it, even before it is due, so a token switched
-// later never runs it.
-func TestLegacyScheduleIsBoundToTheFirstAccountThatSeesIt(t *testing.T) {
+// Legacy deletions written by released CLIs record no target. Nothing says
+// which account scheduled them, so they are never run: a due one is dropped
+// without a request, and one not due yet is kept as it is, still untargeted.
+func TestLegacyScheduleWithoutTargetIsNeverRun(t *testing.T) {
 	logger.New(zapcore.DebugLevel)
 	due := time.Now().Add(-25 * time.Hour)
 	written := fakeFile(t, []Schedule{
@@ -194,17 +194,30 @@ func TestLegacyScheduleIsBoundToTheFirstAccountThatSeesIt(t *testing.T) {
 		{Name: "fresh", Time: time.Now(), Kind: DELETE_BUCKET},
 	})
 	api := &legacyAPI{}
-	f := legacyFactory(api, "account-a")
 
-	ExecSchedules(f)
+	ExecSchedules(legacyFactory(api, "account-a"))
 
-	require.Len(t, api.sent, 1)
-	assert.Contains(t, api.sent[0], "/due")
-	assert.Contains(t, api.sent[0], "account-a")
+	assert.Empty(t, api.sent)
 	require.Len(t, *written, 1)
 	assert.Equal(t, "fresh", (*written)[0].Name)
-	assert.Equal(t, apiversion.TokenHash("https://storage.legacy.example\x00account-a"), (*written)[0].Target,
-		"bound before it is due")
+	assert.Empty(t, (*written)[0].Target, "no target is guessed")
+}
+
+// A legacy deletion bound to the account that runs it is sent.
+func TestLegacyScheduleForThisAccountRuns(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	written := fakeFile(t, []Schedule{{
+		Name: "site", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET,
+		Target: apiversion.TokenHash("https://storage.legacy.example\x00account-a"),
+	}})
+	api := &legacyAPI{}
+
+	ExecSchedules(legacyFactory(api, "account-a"))
+
+	require.Len(t, api.sent, 1)
+	assert.Contains(t, api.sent[0], "/site")
+	assert.Contains(t, api.sent[0], "account-a")
+	assert.Empty(t, *written)
 }
 
 // A legacy deletion bound to another account is kept and never sent.
