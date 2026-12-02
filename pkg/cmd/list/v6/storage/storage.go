@@ -226,19 +226,30 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 	// The cursor moves only once the page is delivered: saved before, a page
 	// that failed to print or to be written with --out would be skipped by
 	// the next --next-page.
+	if o.factory.Out != "" {
+		// The file is the delivery. Its notice goes to stdout only after
+		// the cursor is saved: a write to a closed stdout pipe can end the
+		// process (SIGPIPE) between the file and the cursor.
+		listOut.Out = io.Discard
+		if err := output.Print(&listOut); err != nil {
+			return err
+		}
+		if err := o.Cursors.Save(profile, query, resp.GetContinuationToken()); err != nil {
+			return err
+		}
+		logger.FInfo(o.factory.IOStreams.Out, fmt.Sprintf(output.WRITE_SUCCESS, o.factory.Out))
+		return nil
+	}
+
 	if err := output.Print(&listOut); err != nil {
 		return err
 	}
-	// With --out the page is in the file once output.Print succeeds; stdout
-	// only gets the notice, whose failure does not undo the delivery.
-	if o.factory.Out == "" {
-		if stdout.err != nil {
-			return stdout.err
-		}
-		if !logger.ShouldPrint() {
-			// --silent printed nothing: the page was not delivered.
-			return nil
-		}
+	if stdout.err != nil {
+		return stdout.err
+	}
+	if !logger.ShouldPrint() {
+		// --silent printed nothing: the page was not delivered.
+		return nil
 	}
 	return o.Cursors.Save(profile, query, resp.GetContinuationToken())
 }

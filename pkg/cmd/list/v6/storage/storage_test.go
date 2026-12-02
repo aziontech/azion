@@ -339,3 +339,34 @@ func TestListObjectsOutSavedWithBrokenStdoutMovesTheCursor(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "t3", next)
 }
+
+// With --out the cursor is saved before anything reaches stdout: a closed
+// stdout pipe ends the process on its first write, so the notice comes last.
+func TestListObjectsOutSavesTheCursorBeforeTheNotice(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", objects, page("t2", "a.txt"), page("t3", "b.txt"))
+	l := newLister(t, fake)
+	_, err := l.run()
+	require.NoError(t, err)
+
+	f, _ := factory(t, fake)
+	f.Out = filepath.Join(t.TempDir(), "page.json")
+	var cursorAtFirstWrite string
+	f.IOStreams.Out = writerFunc(func(p []byte) (int, error) {
+		if cursorAtFirstWrite == "" {
+			cursorAtFirstWrite, _, _ = l.cursors.Load("", cursorQuery{Target: registry.StorageV6Target(f), Bucket: "site", PageSize: 50})
+		}
+		return len(p), nil
+	})
+	o := NewObject(f)
+	o.Cursors = l.cursors
+	cmd := NewObjectCmd(o)
+	cmd.SetArgs([]string{"--bucket-name", "site", "--next-page"})
+
+	require.NoError(t, cmd.Execute())
+	assert.Equal(t, "t3", cursorAtFirstWrite, "the cursor was saved before stdout was written")
+}
+
+type writerFunc func(p []byte) (int, error)
+
+func (w writerFunc) Write(p []byte) (int, error) { return w(p) }
