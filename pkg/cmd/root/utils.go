@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -271,11 +272,22 @@ func readConfigFolder(path string) (profile, tok string, err error) {
 	if profile == "" {
 		profile = "default"
 	}
+	// The name comes from the folder's profiles.json, which can be someone
+	// else's checkout: it must name a folder inside it, never a path that
+	// reaches another profile's credentials or creates files elsewhere.
+	if !validProfileName(profile) {
+		return "", "", fmt.Errorf(msg.ErrorInvalidProfileName, profile)
+	}
 	settings, err := token.ReadSettings(profile)
 	if err != nil {
 		return "", "", err
 	}
 	return profile, settings.Token, nil
+}
+
+// validProfileName reports whether name is a single path component.
+func validProfileName(name string) bool {
+	return filepath.IsLocal(name) && name != "." && filepath.Base(name) == name
 }
 
 // effectiveToken reports the credential this invocation authenticates with.
