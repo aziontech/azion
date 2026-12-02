@@ -41,6 +41,38 @@ func TestListBuckets(t *testing.T) {
 	assert.Equal(t, "executed", res.GetResults()[0].GetState())
 }
 
+// Pagination the SDK would drop or wrap around is refused before any call:
+// int32(4294967297) is 1, so that page size would quietly list one bucket.
+func TestListBucketsRefusesInvalidPagination(t *testing.T) {
+	for name, tc := range map[string]struct {
+		opts contracts.ListOptions
+		want error
+	}{
+		"negative page":        {contracts.ListOptions{Page: -1}, ErrInvalidPage},
+		"negative page size":   {contracts.ListOptions{PageSize: -5}, ErrInvalidPageSize},
+		"page size over int32": {contracts.ListOptions{PageSize: 4294967297}, ErrInvalidPageSize},
+	} {
+		t.Run(name, func(t *testing.T) {
+			api := &v6test.API{}
+
+			_, err := client(api).ListBuckets(context.Background(), &tc.opts)
+
+			require.ErrorIs(t, err, tc.want)
+			assert.Empty(t, api.Calls)
+		})
+	}
+}
+
+func TestListBucketsZeroIsUnspecified(t *testing.T) {
+	api := &v6test.API{}
+	api.On("GET", buckets, v6test.JSON(v6test.Page(bucket("a"))))
+
+	_, err := client(api).ListBuckets(context.Background(), &contracts.ListOptions{})
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, api.Count("GET", buckets))
+}
+
 func TestGetBucketNotFound(t *testing.T) {
 	api := &v6test.API{}
 	api.On("GET", buckets+"/gone", v6test.Status(404, map[string]any{"errors": []map[string]any{{"detail": "Not found."}}}))

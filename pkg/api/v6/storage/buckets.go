@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/version"
@@ -39,6 +40,16 @@ func (c *Client) ListBuckets(ctx context.Context, opts *contracts.ListOptions) (
 
 	req := c.apiClient.StorageBucketsAPI.ListBuckets(ctx)
 	if opts != nil {
+		// Zero means unspecified. A negative value, or a page size the SDK's
+		// int32 cannot hold, is refused here rather than dropped or wrapped
+		// around, which would list something else than was asked for. The
+		// API checks its own, narrower limits.
+		if opts.Page < 0 {
+			return nil, ErrInvalidPage
+		}
+		if opts.PageSize < 0 || opts.PageSize > math.MaxInt32 {
+			return nil, ErrInvalidPageSize
+		}
 		if opts.Page > 0 {
 			req = req.Page(opts.Page)
 		}
@@ -52,6 +63,13 @@ func (c *Client) ListBuckets(ctx context.Context, opts *contracts.ListOptions) (
 	}
 	return res, nil
 }
+
+// ErrInvalidPage and ErrInvalidPageSize are list options ListBuckets refuses
+// to send.
+var (
+	ErrInvalidPage     = errors.New("the page must not be negative")
+	ErrInvalidPageSize = fmt.Errorf("the page size must be between 0 and %d", math.MaxInt32)
+)
 
 // GetBucket returns the bucket called name.
 func (c *Client) GetBucket(ctx context.Context, name string) (*sdk.BucketCreate, error) {
