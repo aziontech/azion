@@ -164,6 +164,7 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 
 	profile := o.factory.GetActiveProfile()
 	query := cursorQuery{
+		Target: registry.StorageV6Target(o.factory),
 		Bucket: o.BucketName, Prefix: o.Prefix, FirstLevel: o.FirstLevel, PageSize: o.Options.PageSize,
 	}
 

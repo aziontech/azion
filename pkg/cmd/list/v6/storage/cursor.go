@@ -27,6 +27,10 @@ var (
 // for the listing that returned it, so it is kept per query and never sent
 // with another one.
 type cursorQuery struct {
+	// Target is the account and endpoint the listing ran against
+	// (registry.StorageV6Target): a cursor is never sent to another one,
+	// even within the same profile.
+	Target     string `json:"target"`
 	Bucket     string `json:"bucket"`
 	Prefix     string `json:"prefix"`
 	FirstLevel bool   `json:"first_level"`

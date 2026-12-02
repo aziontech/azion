@@ -10,6 +10,8 @@ import (
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/v6test"
+	"github.com/aziontech/azion-cli/pkg/registry"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -188,7 +190,7 @@ func TestListObjectsFailedOutputKeepsTheCursor(t *testing.T) {
 	cmd.SetArgs([]string{"--bucket-name", "site", "--next-page"})
 	require.Error(t, cmd.Execute())
 
-	next, found, err := l.cursors.Load("", cursorQuery{Bucket: "site", PageSize: 50})
+	next, found, err := l.cursors.Load("", cursorQuery{Target: registry.StorageV6Target(f), Bucket: "site", PageSize: 50})
 	require.NoError(t, err)
 	assert.True(t, found)
 	assert.Equal(t, "t2", next)
@@ -205,4 +207,25 @@ func TestCursorFileIsPrivate(t *testing.T) {
 	info, err := os.Stat(filepath.Join(l.cursors.dir(), "default", cursorFile))
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+}
+
+// A cursor belongs to the account and endpoint that produced it: run with
+// another token in the same profile, --next-page finds no listing to continue
+// and sends nothing.
+func TestListObjectsCursorBelongsToItsTarget(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", objects, page("t2", "a.txt"))
+	l := newLister(t, fake)
+	_, err := l.run()
+	require.NoError(t, err)
+
+	f, _ := factory(t, fake)
+	f.Config.(*viper.Viper).Set("token", "another-token")
+	o := NewObject(f)
+	o.Cursors = l.cursors
+	cmd := NewObjectCmd(o)
+	cmd.SetArgs([]string{"--bucket-name", "site", "--next-page"})
+
+	require.ErrorIs(t, cmd.Execute(), ErrNoListing)
+	assert.Equal(t, 1, fake.Count("GET", objects), "the other account's cursor is not sent")
 }
