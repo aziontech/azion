@@ -27,6 +27,8 @@ func TestExecSchedulesKeepsWhatIsNotDueAndRunsV6(t *testing.T) {
 		{Name: "fresh", Time: time.Now().Add(-time.Hour), Kind: DELETE_BUCKET_V6},
 		{Name: "due", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET_V6},
 		{Name: "still-full", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET_V6},
+		{Name: "gone", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET_V6},
+		{Name: "forbidden", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET_V6},
 	}
 	data, err := json.Marshal(stored)
 	require.NoError(t, err)
@@ -52,9 +54,15 @@ func TestExecSchedulesKeepsWhatIsNotDueAndRunsV6(t *testing.T) {
 
 	api := &v6test.API{}
 	api.On("DELETE", "/workspace/storage/buckets/due", v6test.Status(204))
-	api.On("DELETE", "/workspace/storage/buckets/still-full", v6test.Status(409, map[string]any{
-		"errors": []map[string]any{{"detail": "Unable to delete a non-empty bucket"}},
+	api.On("DELETE", "/workspace/storage/buckets/still-full", v6test.Status(400, map[string]any{
+		"errors": []map[string]any{{"code": "17006", "detail": "Unable to delete a non-empty bucket."}},
 	}))
+	// Deleted through another client before the retry: done, not retried.
+	api.On("DELETE", "/workspace/storage/buckets/gone", v6test.Status(404, map[string]any{
+		"errors": []map[string]any{{"code": "10004", "detail": "Not found."}},
+	}))
+	// Any other failure keeps the job for the next run.
+	api.On("DELETE", "/workspace/storage/buckets/forbidden", v6test.Status(403))
 
 	cfg := viper.New()
 	cfg.Set("storage_v6_url", v6test.URL)
@@ -72,5 +80,6 @@ func TestExecSchedulesKeepsWhatIsNotDueAndRunsV6(t *testing.T) {
 	for _, s := range written {
 		names = append(names, s.Name)
 	}
-	assert.ElementsMatch(t, []string{"fresh", "still-full"}, names)
+	assert.Equal(t, 1, api.Count("DELETE", "/workspace/storage/buckets/gone"))
+	assert.ElementsMatch(t, []string{"fresh", "still-full", "forbidden"}, names)
 }

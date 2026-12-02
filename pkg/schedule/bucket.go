@@ -2,11 +2,13 @@ package schedule
 
 import (
 	"context"
+	"errors"
 
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 
 	api "github.com/aziontech/azion-cli/pkg/api/storage"
 	apiV6 "github.com/aziontech/azion-cli/pkg/api/v6/storage"
+	"github.com/aziontech/azion-cli/utils"
 )
 
 const DELETE_BUCKET = "DeleteBucket"
@@ -30,7 +32,13 @@ func TriggerDeleteBucketV6(f *cmdutil.Factory, name string) error {
 		f.HttpClient,
 		f.Config.GetString("storage_v6_url"),
 		f.Config.GetString("token"))
-	return client.DeleteBucket(context.Background(), name)
+	err := client.DeleteBucket(context.Background(), name)
+	// A bucket that is already gone, deleted through another client in the
+	// meantime, is what the schedule asked for: the job is done, not failed.
+	if errors.Is(err, utils.ErrorNotFound404) {
+		return nil
+	}
+	return err
 }
 
 // triggers maps each schedule kind to what runs it once it is due.
