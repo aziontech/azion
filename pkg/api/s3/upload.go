@@ -32,6 +32,10 @@ func (e *CustomEndpointResolver) ResolveEndpoint(service, region string) (aws.En
 }
 
 func New(s3AccessKey, s3SecretKey string) (aws.Config, error) {
+	if constants.S3Region == "" || constants.S3Endpoint == "" {
+		return aws.Config{}, msg.ErrorS3ConfigMissing
+	}
+
 	endpointResolver := &CustomEndpointResolver{
 		URL:           constants.S3Endpoint,
 		SigningRegion: constants.S3Region,
