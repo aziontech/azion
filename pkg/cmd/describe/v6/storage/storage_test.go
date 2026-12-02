@@ -110,8 +110,8 @@ type failingReader struct{}
 
 func (failingReader) Read([]byte) (int, error) { return 0, errors.New("connection reset") }
 
-// A downloaded object is private: new files are 0600, and a file being
-// replaced keeps its own permissions instead of being opened up.
+// A downloaded object is private (0600), also when it replaces a file with a
+// wider mode: the replacement is a new inode, possibly in another group.
 func TestDescribeObjectOutPermissions(t *testing.T) {
 	for name, tc := range map[string]struct {
 		existing os.FileMode // 0 for none
@@ -119,7 +119,8 @@ func TestDescribeObjectOutPermissions(t *testing.T) {
 	}{
 		"new file":             {0, 0o600},
 		"replaces a 0600 file": {0o600, 0o600},
-		"replaces a 0640 file": {0o640, 0o640},
+		"replaces a 0640 file": {0o640, 0o600},
+		"replaces a 0644 file": {0o644, 0o600},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := &v6test.API{}
