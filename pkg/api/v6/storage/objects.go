@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 
@@ -87,25 +88,41 @@ func (c *Client) UpdateObject(ctx context.Context, bucket, key, contentType stri
 	return nil
 }
 
-// GetObject downloads the object's content.
-func (c *Client) GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
+// GetObject downloads the object's content. The SDK always reads a download
+// whole into memory and copies it to a temporary file; the content is read
+// back from that file, so the CLI holds no second copy. Closing the reader
+// removes the file.
+func (c *Client) GetObject(ctx context.Context, bucket, key string) (io.ReadCloser, error) {
 	logger.Debug("Retrieving object", zap.String("bucket", bucket), zap.String("key", key))
 	if key == "" {
 		return nil, errEmptyKey
 	}
 
 	file, httpResp, err := c.apiClient.StorageObjectsAPI.RetrieveObject(ctx, bucket, key).Execute()
-	// The SDK copies the content to a temporary file; the response body,
-	// which it rewinds, holds the same bytes, so the file is only cleaned up.
-	if file != nil {
-		name := file.Name()
-		_ = file.Close()
-		_ = os.Remove(name)
-	}
 	if err != nil {
+		if file != nil {
+			_ = (&tempFile{file}).Close()
+		}
 		return nil, apiError("retrieving the object", httpResp, err)
 	}
-	return io.ReadAll(httpResp.Body)
+	if file == nil {
+		// Nothing was decoded, which an empty body may cause: the rewound
+		// body holds whatever there is.
+		return httpResp.Body, nil
+	}
+	return &tempFile{file}, nil
+}
+
+// tempFile is the SDK's temporary copy of a download, removed once read.
+type tempFile struct{ *os.File }
+
+func (t *tempFile) Close() error {
+	name := t.Name()
+	err := t.File.Close()
+	if rmErr := os.Remove(name); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) && err == nil {
+		err = rmErr
+	}
+	return err
 }
 
 // DeleteObject deletes the object.

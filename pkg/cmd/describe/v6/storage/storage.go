@@ -6,6 +6,9 @@ package storage
 import (
 	"context"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/MakeNowJust/heredoc"
@@ -14,6 +17,7 @@ import (
 	msg "github.com/aziontech/azion-cli/messages/storage"
 	"github.com/aziontech/azion-cli/pkg/cmd/storagev6"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
+	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/pkg/output"
 	"github.com/aziontech/azion-cli/pkg/registry"
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
@@ -134,15 +138,16 @@ type Object struct {
 
 	factory *cmdutil.Factory
 	prompts storagev6.Prompts
-	// Get is the API call, swapped out in tests.
-	Get func(ctx context.Context, bucket, key string) ([]byte, error)
+	// Get is the API call, swapped out in tests. The caller closes the
+	// reader.
+	Get func(ctx context.Context, bucket, key string) (io.ReadCloser, error)
 }
 
 func NewObject(f *cmdutil.Factory) *Object {
 	return &Object{
 		factory: f,
 		prompts: storagev6.DefaultPrompts(),
-		Get: func(ctx context.Context, bucket, key string) ([]byte, error) {
+		Get: func(ctx context.Context, bucket, key string) (io.ReadCloser, error) {
 			return registry.StorageV6(f).GetObject(ctx, bucket, key)
 		},
 	}
@@ -184,10 +189,57 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf(msg.ERROR_DESCRIBE_OBJECT, err)
 	}
+	defer content.Close()
 
-	return output.Print(&output.RawOutput{
-		Bytes: content,
-		Out:   o.factory.IOStreams.Out,
-		Flags: o.factory.Flags,
-	})
+	// The content is copied as it is read, never held whole: an object can be
+	// larger than the memory at hand.
+	if path := o.factory.Out; path != "" {
+		if err := writeFile(path, content); err != nil {
+			return fmt.Errorf(msg.ERROR_DESCRIBE_OBJECT, err)
+		}
+		logger.FInfo(o.factory.IOStreams.Out, fmt.Sprintf(output.WRITE_SUCCESS, path)+"\n")
+		return nil
+	}
+	if !logger.ShouldPrint() {
+		return nil
+	}
+	if _, err := io.Copy(o.factory.IOStreams.Out, content); err != nil {
+		return fmt.Errorf(msg.ERROR_DESCRIBE_OBJECT, err)
+	}
+	return nil
+}
+
+// writeFile copies content to path through a temporary file in the same
+// directory, renamed into place once complete, so a failed download never
+// leaves a partial file where the object should be.
+func writeFile(path string, content io.Reader) error {
+	if err := os.MkdirAll(filepath.Dir(path), os.ModePerm); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tmp.Close()
+			_ = os.Remove(tmp.Name())
+		}
+	}()
+
+	if _, err := io.Copy(tmp, content); err != nil {
+		return err
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return err
+	}
+	committed = true
+	return nil
 }

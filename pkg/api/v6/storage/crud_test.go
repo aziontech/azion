@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -167,19 +168,38 @@ func TestDeleteAllObjectsStopsOnError(t *testing.T) {
 	assert.Equal(t, 0, api.Count("DELETE", objects+"/b.txt"))
 }
 
-func TestGetObjectReturnsContentAndLeavesNoTempFile(t *testing.T) {
+// The content is read back from the SDK's temporary copy, which closing the
+// reader removes.
+func TestGetObjectStreamsAndRemovesTheTempFile(t *testing.T) {
 	api := &v6test.API{}
 	api.On("GET", buckets+"/site/objects/index.html", v6test.Response{
 		Status: 200, Body: "<h1>hi</h1>", Header: map[string]string{"Content-Type": "text/html"},
 	})
-	before, _ := filepath.Glob(filepath.Join(os.TempDir(), "HttpClientFile*"))
 
 	content, err := client(api).GetObject(context.Background(), "site", "index.html")
-
 	require.NoError(t, err)
-	assert.Equal(t, "<h1>hi</h1>", string(content))
-	after, _ := filepath.Glob(filepath.Join(os.TempDir(), "HttpClientFile*"))
-	assert.Equal(t, len(before), len(after), "the SDK's temporary copy must be removed")
+
+	tmp, ok := content.(*tempFile)
+	require.True(t, ok, "the content is read from the SDK's temporary file, not a copy in memory")
+	name := tmp.Name()
+	data, err := io.ReadAll(content)
+	require.NoError(t, err)
+	assert.Equal(t, "<h1>hi</h1>", string(data))
+	_, err = os.Stat(name)
+	require.NoError(t, err, "the file stays until the reader is closed")
+
+	require.NoError(t, content.Close())
+	_, err = os.Stat(name)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+}
+
+func TestGetObjectNotFound(t *testing.T) {
+	api := &v6test.API{}
+	api.On("GET", buckets+"/site/objects/gone", v6test.Status(404, map[string]any{"errors": []map[string]any{{"detail": "Not found."}}}))
+
+	_, err := client(api).GetObject(context.Background(), "site", "gone")
+
+	require.ErrorIs(t, err, utils.ErrorNotFound404)
 }
 
 func TestCreateObjectSendsContentType(t *testing.T) {

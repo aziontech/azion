@@ -1,6 +1,12 @@
 package storage
 
 import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/v6test"
@@ -59,3 +65,47 @@ func TestDescribeObjectPrintsContent(t *testing.T) {
 	require.NoError(t, cmd.Execute())
 	assert.Contains(t, out.String(), "<h1>hi</h1>")
 }
+
+func TestDescribeObjectWritesOut(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", buckets+"/site/objects/index.html", v6test.Response{
+		Status: 200, Body: "<h1>hi</h1>", Header: map[string]string{"Content-Type": "text/html"},
+	})
+	f, out := factory(t, fake)
+	dir := t.TempDir()
+	f.Out = filepath.Join(dir, "nested", "index.html")
+
+	cmd := NewObjectCmd(NewObject(f))
+	cmd.SetArgs([]string{"--bucket-name", "site", "--object-key", "index.html"})
+
+	require.NoError(t, cmd.Execute())
+	data, err := os.ReadFile(f.Out)
+	require.NoError(t, err)
+	assert.Equal(t, "<h1>hi</h1>", string(data))
+	assert.Contains(t, out.String(), "File successfully written to: "+f.Out)
+	assert.NotContains(t, out.String(), "<h1>hi</h1>", "with --out the content goes to the file only")
+}
+
+// A download that fails half-way must leave neither a partial file at --out
+// nor the temporary one beside it.
+func TestDescribeObjectFailedCopyLeavesNoFile(t *testing.T) {
+	f, _ := factory(t, &v6test.API{})
+	dir := t.TempDir()
+	f.Out = filepath.Join(dir, "index.html")
+
+	o := NewObject(f)
+	o.Get = func(context.Context, string, string) (io.ReadCloser, error) {
+		return io.NopCloser(io.MultiReader(strings.NewReader("<h1>"), failingReader{})), nil
+	}
+	cmd := NewObjectCmd(o)
+	cmd.SetArgs([]string{"--bucket-name", "site", "--object-key", "index.html"})
+
+	require.Error(t, cmd.Execute())
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+}
+
+type failingReader struct{}
+
+func (failingReader) Read([]byte) (int, error) { return 0, errors.New("connection reset") }
