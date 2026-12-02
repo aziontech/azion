@@ -1,11 +1,11 @@
-package cells
+package function
 
 import (
 	"fmt"
 	"time"
 
 	"github.com/MakeNowJust/heredoc"
-	msg "github.com/aziontech/azion-cli/messages/logs/cells"
+	msg "github.com/aziontech/azion-cli/messages/logs/function"
 	"github.com/aziontech/azion-cli/pkg/api/graphql/cells"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/logger"
@@ -44,9 +44,9 @@ func NewCobraCmd(logs *LogsCmd) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
-		$ azion logs cells
-		$ azion logs cells --tail
-		$ azion logs cells --function-id 1234 --limit 10
+		$ azion logs function
+		$ azion logs function --tail
+		$ azion logs function --function-id 1234 --limit 10
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			err := printLogs(logs, cmd)

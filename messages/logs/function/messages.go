@@ -1,11 +1,11 @@
-package cells
+package function
 
 // Used by both the v3 and the v4 command trees.
 var (
-	Usage            = "cells"
-	ShortDescription = "Displays cells console logs"
-	LongDescription  = "Displays cells console logs"
-	FlagHelp         = "Displays more information about the logs cells command"
+	Usage            = "function"
+	ShortDescription = "Displays function console logs"
+	LongDescription  = "Displays function console logs"
+	FlagHelp         = "Displays more information about the logs function command"
 	FlagPretty       = "Displays logs in a prettified way"
 	FlagFunctionId   = "ID of the function you wish the see the logs for; if not informed, logs for all functions will be displayed"
 	FlagTail         = "Displays logs continuously"
