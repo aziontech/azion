@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/v6test"
+	"github.com/aziontech/azion-cli/pkg/apiversion"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/config"
 	"github.com/aziontech/azion-cli/pkg/iostreams"
@@ -23,12 +24,24 @@ import (
 func TestExecSchedulesKeepsWhatIsNotDueAndRunsV6(t *testing.T) {
 	logger.New(zapcore.DebugLevel)
 
+	cfg := viper.New()
+	cfg.Set("storage_v6_url", v6test.URL)
+	cfg.Set("token", "this-token")
+	here := apiversion.TokenHash(v6test.URL + "\x00" + "this-token")
+	elsewhere := apiversion.TokenHash(v6test.URL + "\x00" + "another-token")
+	due := time.Now().Add(-25 * time.Hour)
+
 	stored := []Schedule{
-		{Name: "fresh", Time: time.Now().Add(-time.Hour), Kind: DELETE_BUCKET_V6},
-		{Name: "due", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET_V6},
-		{Name: "still-full", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET_V6},
-		{Name: "gone", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET_V6},
-		{Name: "forbidden", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET_V6},
+		{Name: "fresh", Time: time.Now().Add(-time.Hour), Kind: DELETE_BUCKET_V6, Target: here},
+		{Name: "due", Time: due, Kind: DELETE_BUCKET_V6, Target: here},
+		{Name: "still-full", Time: due, Kind: DELETE_BUCKET_V6, Target: here},
+		{Name: "gone", Time: due, Kind: DELETE_BUCKET_V6, Target: here},
+		{Name: "forbidden", Time: due, Kind: DELETE_BUCKET_V6, Target: here},
+		// Scheduled with another token: kept for a run that has it, and
+		// never sent with this one.
+		{Name: "other-account", Time: due, Kind: DELETE_BUCKET_V6, Target: elsewhere},
+		// No target to check it against: dropped, never sent.
+		{Name: "untargeted", Time: due, Kind: DELETE_BUCKET_V6},
 	}
 	data, err := json.Marshal(stored)
 	require.NoError(t, err)
@@ -64,8 +77,6 @@ func TestExecSchedulesKeepsWhatIsNotDueAndRunsV6(t *testing.T) {
 	// Any other failure keeps the job for the next run.
 	api.On("DELETE", "/workspace/storage/buckets/forbidden", v6test.Status(403))
 
-	cfg := viper.New()
-	cfg.Set("storage_v6_url", v6test.URL)
 	f := &cmdutil.Factory{
 		HttpClient: api.Client(),
 		IOStreams:  &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
@@ -81,5 +92,42 @@ func TestExecSchedulesKeepsWhatIsNotDueAndRunsV6(t *testing.T) {
 		names = append(names, s.Name)
 	}
 	assert.Equal(t, 1, api.Count("DELETE", "/workspace/storage/buckets/gone"))
-	assert.ElementsMatch(t, []string{"fresh", "still-full", "forbidden"}, names)
+	assert.Equal(t, 0, api.Count("DELETE", "/workspace/storage/buckets/other-account"), "a job for another target must not be sent")
+	assert.Equal(t, 0, api.Count("DELETE", "/workspace/storage/buckets/untargeted"))
+	assert.ElementsMatch(t, []string{"fresh", "still-full", "forbidden", "other-account"}, names)
+}
+
+// NewSchedule records where a v6 deletion was scheduled, as a hash: the token
+// itself never reaches the file.
+func TestNewScheduleRecordsTheV6Target(t *testing.T) {
+	var written []Schedule
+	var raw []byte
+	fact := &Factory{
+		Dir:        func() config.DirPath { return config.DirPath{} },
+		Join:       func(elem ...string) string { return "" },
+		Stat:       func(string) (os.FileInfo, error) { return nil, nil },
+		IsNotExist: func(error) bool { return false },
+		ReadFile:   func(string) ([]byte, error) { return []byte("[]"), nil },
+		Unmarshal:  json.Unmarshal,
+		Marshal:    json.Marshal,
+		MarshalIndent: func(v any, prefix, indent string) ([]byte, error) {
+			b, err := json.Marshal(v)
+			raw = b
+			if err == nil {
+				err = json.Unmarshal(b, &written)
+			}
+			return b, err
+		},
+		WriteFile: func(string, []byte, os.FileMode) error { return nil },
+	}
+	cfg := viper.New()
+	cfg.Set("storage_v6_url", "https://storage.example")
+	cfg.Set("token", "secret-token")
+	f := &cmdutil.Factory{Config: cfg, IOStreams: &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}}}
+
+	require.NoError(t, NewSchedule(fact, f, "site", DELETE_BUCKET_V6))
+
+	require.Len(t, written, 1)
+	assert.Equal(t, apiversion.TokenHash("https://storage.example\x00secret-token"), written[0].Target)
+	assert.NotContains(t, string(raw), "secret-token")
 }

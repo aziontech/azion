@@ -56,6 +56,11 @@ type Schedule struct {
 	Name string    `json:"name"`
 	Time time.Time `json:"time"` // schedule creation time
 	Kind string    `json:"kind"`
+	// Target binds a v6 job to the storage endpoint and credential that
+	// scheduled it, as a hash. A later command may run with another token or
+	// endpoint (AZIONCLI_TOKEN, AZIONCLI_STORAGE_V6_URL), and the retry must
+	// not reach a same-named bucket there.
+	Target string `json:"target,omitempty"`
 }
 
 func NewSchedule(fact *Factory, cmdFactory *cmdutil.Factory, name string, kind string) error {
@@ -63,6 +68,10 @@ func NewSchedule(fact *Factory, cmdFactory *cmdutil.Factory, name string, kind s
 	factory.Schedule.Name = name
 	factory.Schedule.Time = time.Now()
 	factory.Schedule.Kind = kind
+	factory.Schedule.Target = ""
+	if kind == DELETE_BUCKET_V6 && cmdFactory != nil {
+		factory.Schedule.Target = v6Target(cmdFactory)
+	}
 
 	var activeProfile string
 	if cmdFactory != nil {
@@ -149,6 +158,22 @@ func ExecSchedules(factory *cmdutil.Factory) {
 		if !CheckIf24HoursPassed(s.Time) {
 			scheds = append(scheds, s)
 			continue
+		}
+		if s.Kind == DELETE_BUCKET_V6 {
+			switch s.Target {
+			case "":
+				// Nothing tells where it was scheduled, so it cannot be run
+				// safely; only unreleased builds wrote such entries.
+				logger.Debug("Dropping a v6 schedule without a target", zap.String("name", s.Name))
+				continue
+			case v6Target(factory):
+			default:
+				// Scheduled against another endpoint or credential: kept for
+				// a run that has those again, never sent here.
+				logger.Debug("Skipping a v6 schedule for another target", zap.String("name", s.Name))
+				scheds = append(scheds, s)
+				continue
+			}
 		}
 		trigger := triggers[s.Kind]
 		if trigger == nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/aziontech/azion-cli/pkg/apiversion"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 
 	api "github.com/aziontech/azion-cli/pkg/api/storage"
@@ -45,4 +46,10 @@ func TriggerDeleteBucketV6(f *cmdutil.Factory, name string) error {
 var triggers = map[string]func(*cmdutil.Factory, string) error{
 	DELETE_BUCKET:    TriggerDeleteBucket,
 	DELETE_BUCKET_V6: TriggerDeleteBucketV6,
+}
+
+// v6Target identifies the storage endpoint and credential a command runs
+// with, the way Schedule.Target records them: hashed, never the token itself.
+func v6Target(f *cmdutil.Factory) string {
+	return apiversion.TokenHash(f.Config.GetString("storage_v6_url") + "\x00" + f.Config.GetString("token"))
 }
