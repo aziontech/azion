@@ -164,6 +164,12 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 		o.BucketName = answer
 	}
 
+	// Checked before the cursor lookup, so --next-page reports the size and
+	// not a missing listing.
+	if o.Options.PageSize < 0 {
+		return fmt.Errorf(msg.ERROR_LIST_OBJECT, api.ErrInvalidObjectPageSize)
+	}
+
 	profile := o.factory.GetActiveProfile()
 	query := cursorQuery{
 		Target: registry.StorageV6Target(o.factory),

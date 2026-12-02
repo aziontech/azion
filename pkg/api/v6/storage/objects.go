@@ -26,10 +26,18 @@ type ObjectListOptions struct {
 	AllLevels *bool
 }
 
+// ErrInvalidObjectPageSize is a negative page size, which ListObjects refuses.
+var ErrInvalidObjectPageSize = errors.New("the page size must not be negative")
+
 // ListObjects returns one page of the objects in bucket.
 func (c *Client) ListObjects(ctx context.Context, bucket string, opts ObjectListOptions) (*sdk.ResponseBucketObject, error) {
 	logger.Debug("Listing objects", zap.String("bucket", bucket))
 
+	// Only zero means "not set": a negative size would otherwise be dropped
+	// and the API's default sent instead.
+	if opts.PageSize < 0 {
+		return nil, ErrInvalidObjectPageSize
+	}
 	req := c.apiClient.StorageObjectsAPI.ListObjects(ctx, bucket)
 	if opts.PageSize > 0 {
 		req = req.MaxObjectCount(opts.PageSize)

@@ -257,3 +257,13 @@ func TestObjectCallsRefuseAnEmptyKey(t *testing.T) {
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A negative page size is refused before any call, not sent as the default.
+func TestListObjectsRefusesNegativePageSize(t *testing.T) {
+	api := &v6test.API{}
+
+	_, err := client(api).ListObjects(context.Background(), "site", ObjectListOptions{PageSize: -1})
+
+	require.ErrorIs(t, err, ErrInvalidObjectPageSize)
+	assert.Empty(t, api.Calls)
+}

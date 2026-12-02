@@ -292,3 +292,24 @@ func TestListObjectsSilentKeepsTheCursor(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "t2", next)
 }
+
+// A negative --page-size fails before any request, and no cursor is saved.
+func TestListObjectsRefusesNegativePageSize(t *testing.T) {
+	for _, args := range [][]string{
+		{"--page-size", "-1"},
+		{"--page-size", "-1", "--next-page"},
+	} {
+		fake := &v6test.API{}
+		fake.On("GET", objects, page("t2", "a.txt"))
+		l := newLister(t, fake)
+
+		_, err := l.run(args...)
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), api.ErrInvalidObjectPageSize.Error(), "%v", args)
+		assert.Empty(t, l.sent, "%v sends nothing", args)
+		assert.Empty(t, fake.Calls)
+		_, err = l.run("--page-size", "-1", "--next-page")
+		assert.NotErrorIs(t, err, ErrNoListing)
+	}
+}
