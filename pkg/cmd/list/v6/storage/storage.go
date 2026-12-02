@@ -185,11 +185,6 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf(msg.ERROR_LIST_OBJECT, err)
 	}
 
-	settings.ContinuationToken = resp.GetContinuationToken()
-	if err := o.WriteSettings(settings, profile); err != nil {
-		return err
-	}
-
 	listOut := output.ListOutput{
 		Columns: []string{"KEY", "LAST MODIFIED"},
 		GeneralOutput: output.GeneralOutput{
@@ -208,7 +203,14 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 		}
 		listOut.Lines = append(listOut.Lines, ln)
 	}
-	return output.Print(&listOut)
+	// The cursor moves only once the page is delivered: saved before, a page
+	// that failed to print or to be written with --out would be skipped by
+	// the next --next-page.
+	if err := output.Print(&listOut); err != nil {
+		return err
+	}
+	settings.ContinuationToken = resp.GetContinuationToken()
+	return o.WriteSettings(settings, profile)
 }
 
 // formatTime prints t in RFC 3339, and nothing for the zero time the API

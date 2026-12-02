@@ -90,3 +90,27 @@ func TestListObjectsFirstLevelAndPrefix(t *testing.T) {
 	assert.False(t, *sent.AllLevels)
 	assert.Empty(t, sent.ContinuationToken, "without --next-page the listing starts over")
 }
+
+// A page that could not be delivered must not move the cursor: --out to a
+// directory fails to write, and a retry with --next-page must get the same
+// page again.
+func TestListObjectsFailedOutputKeepsTheCursor(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", buckets+"/site/objects", v6test.JSON(map[string]any{"continuation_token": "page-3", "results": []any{
+		map[string]any{"key": "a.txt"},
+	}}))
+	f, _ := factory(t, fake)
+	f.Out = t.TempDir()
+
+	saved := token.Settings{ContinuationToken: "page-2"}
+	writes := 0
+	o := NewObject(f)
+	o.ReadSettings = func(string) (token.Settings, error) { return saved, nil }
+	o.WriteSettings = func(s token.Settings, _ string) error { writes++; saved = s; return nil }
+	cmd := NewObjectCmd(o)
+	cmd.SetArgs([]string{"--bucket-name", "site", "--next-page"})
+
+	require.Error(t, cmd.Execute())
+	assert.Equal(t, 0, writes)
+	assert.Equal(t, "page-2", saved.ContinuationToken)
+}
