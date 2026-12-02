@@ -18,7 +18,6 @@ import (
 	"github.com/aziontech/azion-cli/pkg/contracts"
 	"github.com/aziontech/azion-cli/pkg/output"
 	"github.com/aziontech/azion-cli/pkg/registry"
-	"github.com/aziontech/azion-cli/pkg/token"
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
 )
 
@@ -116,10 +115,9 @@ type Object struct {
 	prompts storagev6.Prompts
 	// List is the API call, swapped out in tests.
 	List func(ctx context.Context, bucket string, opts api.ObjectListOptions) (*sdk.ResponseBucketObject, error)
-	// ReadSettings and WriteSettings keep the continuation token for
-	// --next-page between invocations, like the v4 command does.
-	ReadSettings  func(profile string) (token.Settings, error)
-	WriteSettings func(settings token.Settings, profile string) error
+	// Cursors keeps the continuation token of each listing for --next-page,
+	// swapped out in tests.
+	Cursors CursorStore
 }
 
 func NewObject(f *cmdutil.Factory) *Object {
@@ -129,8 +127,7 @@ func NewObject(f *cmdutil.Factory) *Object {
 		List: func(ctx context.Context, bucket string, opts api.ObjectListOptions) (*sdk.ResponseBucketObject, error) {
 			return registry.StorageV6(f).ListObjects(ctx, bucket, opts)
 		},
-		ReadSettings:  token.ReadSettings,
-		WriteSettings: token.WriteSettings,
+		Cursors: newFileCursors(),
 	}
 }
 
@@ -166,14 +163,25 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 	}
 
 	profile := o.factory.GetActiveProfile()
-	settings, err := o.ReadSettings(profile)
-	if err != nil {
-		return err
+	query := cursorQuery{
+		Bucket: o.BucketName, Prefix: o.Prefix, FirstLevel: o.FirstLevel, PageSize: o.Options.PageSize,
 	}
 
 	opts := api.ObjectListOptions{PageSize: o.Options.PageSize, Prefix: o.Prefix}
 	if o.Options.NextPage {
-		opts.ContinuationToken = settings.ContinuationToken
+		// The token must come from this very listing, and there must be a
+		// page left: without one, the API would start over at page one.
+		next, found, err := o.Cursors.Load(profile, query)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return ErrNoListing
+		}
+		if next == "" {
+			return ErrLastPage
+		}
+		opts.ContinuationToken = next
 	}
 	if o.FirstLevel {
 		firstLevel := false
@@ -209,8 +217,7 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 	if err := output.Print(&listOut); err != nil {
 		return err
 	}
-	settings.ContinuationToken = resp.GetContinuationToken()
-	return o.WriteSettings(settings, profile)
+	return o.Cursors.Save(profile, query, resp.GetContinuationToken())
 }
 
 // formatTime prints t in RFC 3339, and nothing for the zero time the API

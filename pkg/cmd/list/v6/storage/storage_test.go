@@ -2,13 +2,14 @@ package storage
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	api "github.com/aziontech/azion-cli/pkg/api/v6/storage"
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/v6test"
-	"github.com/aziontech/azion-cli/pkg/token"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -38,57 +39,135 @@ func TestListBucketsError(t *testing.T) {
 	require.Error(t, cmd.Execute())
 }
 
-// --next-page resumes from the token the previous page saved, as on v4.
-func TestListObjectsNextPage(t *testing.T) {
-	const objects = buckets + "/site/objects"
-	fake := &v6test.API{}
-	fake.On("GET", objects, v6test.JSON(map[string]any{"continuation_token": "page-3", "results": []any{
-		map[string]any{"key": "a.txt", "size": 7, "is_folder": false},
-	}}))
-	f, out := factory(t, fake)
+const objects = buckets + "/site/objects"
 
-	saved := token.Settings{ContinuationToken: "page-2"}
-	var sent api.ObjectListOptions
+func page(next any, keys ...string) v6test.Response {
+	results := []any{}
+	for _, k := range keys {
+		results = append(results, map[string]any{"key": k})
+	}
+	return v6test.JSON(map[string]any{"continuation_token": next, "results": results})
+}
+
+// lister runs `list storage object` against the fake with its cursors in a
+// temporary directory, and records the options of each request.
+type lister struct {
+	t       *testing.T
+	fake    *v6test.API
+	cursors *fileCursors
+	sent    []api.ObjectListOptions
+}
+
+func newLister(t *testing.T, fake *v6test.API) *lister {
+	dir := t.TempDir()
+	return &lister{t: t, fake: fake, cursors: &fileCursors{dir: func() string { return dir }}}
+}
+
+func (l *lister) run(args ...string) (string, error) {
+	l.t.Helper()
+	f, out := factory(l.t, l.fake)
 	o := NewObject(f)
-	o.ReadSettings = func(string) (token.Settings, error) { return saved, nil }
-	o.WriteSettings = func(s token.Settings, _ string) error { saved = s; return nil }
+	o.Cursors = l.cursors
 	list := o.List
 	o.List = func(ctx context.Context, bucket string, opts api.ObjectListOptions) (*sdk.ResponseBucketObject, error) {
-		sent = opts
+		l.sent = append(l.sent, opts)
 		return list(ctx, bucket, opts)
 	}
 	cmd := NewObjectCmd(o)
-	cmd.SetArgs([]string{"--bucket-name", "site", "--next-page", "--details"})
+	cmd.SetArgs(append([]string{"--bucket-name", "site"}, args...))
+	err := cmd.Execute()
+	return out.String(), err
+}
 
-	require.NoError(t, cmd.Execute())
-	assert.Equal(t, "page-2", sent.ContinuationToken)
-	assert.Nil(t, sent.AllLevels, "the whole tree is the API default")
-	assert.Equal(t, "page-3", saved.ContinuationToken)
-	assert.Contains(t, out.String(), "a.txt")
+// --next-page walks the listing page by page, and says so at the end instead
+// of starting over at page one.
+func TestListObjectsPagesThroughAndStopsAtTheEnd(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", objects, page("t2", "a.txt"), page("t3", "b.txt"), page(nil, "c.txt"))
+	l := newLister(t, fake)
+
+	out, err := l.run()
+	require.NoError(t, err)
+	assert.Contains(t, out, "a.txt")
+	out, err = l.run("--next-page")
+	require.NoError(t, err)
+	assert.Contains(t, out, "b.txt")
+	out, err = l.run("--next-page")
+	require.NoError(t, err)
+	assert.Contains(t, out, "c.txt")
+
+	_, err = l.run("--next-page")
+	require.ErrorIs(t, err, ErrLastPage)
+
+	require.Len(t, l.sent, 3, "no request after the last page")
+	assert.Equal(t, []string{"", "t2", "t3"}, []string{l.sent[0].ContinuationToken, l.sent[1].ContinuationToken, l.sent[2].ContinuationToken})
+}
+
+// A token is only sent with the listing that returned it: listing another
+// prefix in between does not change where the first one continues.
+func TestListObjectsCursorBelongsToItsListing(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", objects, page("assets-2", "assets/a.js"), page("images-2", "images/a.png"), page(nil, "assets/b.js"))
+	l := newLister(t, fake)
+
+	_, err := l.run("--prefix", "assets/")
+	require.NoError(t, err)
+	_, err = l.run("--prefix", "images/")
+	require.NoError(t, err)
+	_, err = l.run("--prefix", "assets/", "--next-page")
+	require.NoError(t, err)
+
+	require.Len(t, l.sent, 3)
+	assert.Equal(t, "assets-2", l.sent[2].ContinuationToken)
+	assert.Equal(t, "assets/", l.sent[2].Prefix)
+}
+
+func TestListObjectsNextPageNeedsAMatchingListing(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", objects, page("t2", "a.txt"))
+	l := newLister(t, fake)
+
+	_, err := l.run("--next-page")
+	require.ErrorIs(t, err, ErrNoListing, "nothing listed yet")
+
+	_, err = l.run("--page-size", "10")
+	require.NoError(t, err)
+	for _, args := range [][]string{
+		{"--page-size", "20"},
+		{"--page-size", "10", "--first-level"},
+		{"--page-size", "10", "--prefix", "x/"},
+	} {
+		_, err = l.run(append(args, "--next-page")...)
+		require.ErrorIs(t, err, ErrNoListing, "%v is another listing", args)
+	}
+	assert.Len(t, l.sent, 1, "no request is sent without a matching cursor")
 }
 
 func TestListObjectsFirstLevelAndPrefix(t *testing.T) {
 	fake := &v6test.API{}
-	fake.On("GET", buckets+"/site/objects", v6test.JSON(map[string]any{"continuation_token": nil, "results": []any{}}))
-	f, _ := factory(t, fake)
+	fake.On("GET", objects, page(nil))
+	l := newLister(t, fake)
 
-	var sent api.ObjectListOptions
-	o := NewObject(f)
-	o.ReadSettings = func(string) (token.Settings, error) { return token.Settings{ContinuationToken: "stale"}, nil }
-	o.WriteSettings = func(token.Settings, string) error { return nil }
-	list := o.List
-	o.List = func(ctx context.Context, bucket string, opts api.ObjectListOptions) (*sdk.ResponseBucketObject, error) {
-		sent = opts
-		return list(ctx, bucket, opts)
-	}
-	cmd := NewObjectCmd(o)
-	cmd.SetArgs([]string{"--bucket-name", "site", "--prefix", "assets/", "--first-level"})
+	_, err := l.run("--prefix", "assets/", "--first-level")
 
-	require.NoError(t, cmd.Execute())
-	assert.Equal(t, "assets/", sent.Prefix)
-	require.NotNil(t, sent.AllLevels)
-	assert.False(t, *sent.AllLevels)
-	assert.Empty(t, sent.ContinuationToken, "without --next-page the listing starts over")
+	require.NoError(t, err)
+	require.Len(t, l.sent, 1)
+	assert.Equal(t, "assets/", l.sent[0].Prefix)
+	require.NotNil(t, l.sent[0].AllLevels)
+	assert.False(t, *l.sent[0].AllLevels)
+	assert.Empty(t, l.sent[0].ContinuationToken, "without --next-page the listing starts over")
+}
+
+func TestListObjectsWholeTreeIsTheDefault(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", objects, page(nil, "a.txt"))
+	l := newLister(t, fake)
+
+	out, err := l.run("--details")
+
+	require.NoError(t, err)
+	assert.Nil(t, l.sent[0].AllLevels, "the whole tree is the API default")
+	assert.Contains(t, out, "a.txt")
 }
 
 // A page that could not be delivered must not move the cursor: --out to a
@@ -96,21 +175,34 @@ func TestListObjectsFirstLevelAndPrefix(t *testing.T) {
 // page again.
 func TestListObjectsFailedOutputKeepsTheCursor(t *testing.T) {
 	fake := &v6test.API{}
-	fake.On("GET", buckets+"/site/objects", v6test.JSON(map[string]any{"continuation_token": "page-3", "results": []any{
-		map[string]any{"key": "a.txt"},
-	}}))
+	fake.On("GET", objects, page("t2", "a.txt"), page("t3", "b.txt"))
+	l := newLister(t, fake)
+	_, err := l.run()
+	require.NoError(t, err)
+
 	f, _ := factory(t, fake)
 	f.Out = t.TempDir()
-
-	saved := token.Settings{ContinuationToken: "page-2"}
-	writes := 0
 	o := NewObject(f)
-	o.ReadSettings = func(string) (token.Settings, error) { return saved, nil }
-	o.WriteSettings = func(s token.Settings, _ string) error { writes++; saved = s; return nil }
+	o.Cursors = l.cursors
 	cmd := NewObjectCmd(o)
 	cmd.SetArgs([]string{"--bucket-name", "site", "--next-page"})
-
 	require.Error(t, cmd.Execute())
-	assert.Equal(t, 0, writes)
-	assert.Equal(t, "page-2", saved.ContinuationToken)
+
+	next, found, err := l.cursors.Load("", cursorQuery{Bucket: "site", PageSize: 50})
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, "t2", next)
+}
+
+func TestCursorFileIsPrivate(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", objects, page("t2", "a.txt"))
+	l := newLister(t, fake)
+
+	_, err := l.run()
+	require.NoError(t, err)
+
+	info, err := os.Stat(filepath.Join(l.cursors.dir(), "default", cursorFile))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 }
