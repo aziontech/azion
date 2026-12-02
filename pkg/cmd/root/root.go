@@ -40,6 +40,8 @@ type flags struct {
 	tokenFlag  string
 	configFlag string
 	timeout    int
+	// configErr is why the folder given by --config could not be read.
+	configErr error
 }
 
 type globals struct {
@@ -60,6 +62,12 @@ func (fact *factoryRoot) persistentPreRunE(cmd *cobra.Command, _ []string) error
 		return msg.ErrorPrefix
 	}
 
+	// --config is read before Cobra parses the flags; a failure there left
+	// this invocation without a credential rather than with the default one.
+	if fact.configErr != nil {
+		return fact.configErr
+	}
+
 	if err := fact.doPreCommandCheck(cmd, fact); err != nil {
 		return err
 	}
@@ -69,23 +77,29 @@ func (fact *factoryRoot) persistentPreRunE(cmd *cobra.Command, _ []string) error
 	// client asks for. From here on this invocation uses the validated one,
 	// the scheduled jobs included.
 	if fact.tokenFlag != "" {
-		fact.factory.Config = invocationToken{Config: fact.factory.Config, token: fact.tokenFlag}
+		fact.factory.Config = overrideConfig(fact.factory.Config, map[string]string{"token": fact.tokenFlag})
 	}
 
 	fact.execSchedules(fact.factory)
 	return nil
 }
 
-// invocationToken answers "token" with the credential this invocation was
-// given with --token and leaves every other key to the Config it wraps.
-type invocationToken struct {
+// configOverride answers the keys it holds and leaves every other key to the
+// Config it wraps. It is how a value decided after startup (--token,
+// --config) reaches the API clients, which only ever ask the factory's
+// Config.
+type configOverride struct {
 	config.Config
-	token string
+	values map[string]string
 }
 
-func (c invocationToken) GetString(key string) string {
-	if key == "token" {
-		return c.token
+func overrideConfig(c config.Config, values map[string]string) config.Config {
+	return configOverride{Config: c, values: values}
+}
+
+func (c configOverride) GetString(key string) string {
+	if v, ok := c.values[key]; ok {
+		return v
 	}
 	return c.Config.GetString(key)
 }

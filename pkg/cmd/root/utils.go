@@ -3,6 +3,7 @@ package root
 import (
 	"errors"
 	"io"
+	"os"
 	"strings"
 	"time"
 
@@ -186,20 +187,67 @@ func (fact *factoryRoot) preParseGlobalFlags(args []string) {
 }
 
 // applyConfigFlag points the CLI at the configuration folder given by --config
-// before any profile is read.
+// before any profile is read, and makes the invocation use that folder's
+// account.
 //
 // Cobra applies this flag in doPreCommandCheck, which runs after the tree is
-// built, so version resolution would otherwise read the cached version and the
-// stored credential from the default profile even when the user asked for
-// another one. Errors are ignored here on purpose: the same call runs again in
-// doPreCommandCheck, which is where a bad path is reported to the user.
+// built, so version resolution would otherwise read the cached version from
+// the default folder. Moving the folder is not enough either: main read the
+// active profile and its token from the default folder at startup, and the
+// factory's Config keeps answering with them, so the API clients would act on
+// the default account. Both are read again here, from the new folder.
+//
+// The environment keeps its precedence (AZIONCLI_TOKEN,
+// AZIONCLI_ACTIVE_PROFILE), and --token still wins over the token read here.
+// When the folder cannot be read, the token is blanked rather than left to
+// the default account, and persistentPreRunE reports the error before any
+// command runs.
 func (fact *factoryRoot) applyConfigFlag() {
 	if fact.configFlag == "" || strings.HasPrefix(fact.configFlag, PREFIX_FLAG) {
 		return
 	}
-	if err := config.SetPath(fact.configFlag); err != nil {
-		logger.Debug("Could not apply --config before resolving the API version", zap.Error(err))
+
+	profile, tok, err := readConfigFolder(fact.configFlag)
+	if err != nil {
+		logger.Debug("Could not read the --config folder", zap.Error(err))
+		fact.configErr = err
+		profile, tok = "default", ""
 	}
+
+	values := map[string]string{}
+	if _, set := os.LookupEnv("AZIONCLI_TOKEN"); !set {
+		values["token"] = tok
+	}
+	if _, set := os.LookupEnv("AZIONCLI_ACTIVE_PROFILE"); !set {
+		values["active_profile"] = profile
+	}
+	fact.factory.Config = overrideConfig(fact.factory.Config, values)
+}
+
+// readConfigFolder points the CLI at the folder of the --config file and
+// returns its active profile, "default" when it has none saved, and that
+// profile's token.
+func readConfigFolder(path string) (profile, tok string, err error) {
+	if err := config.SetPath(path); err != nil {
+		return "", "", err
+	}
+	profiles, _, err := token.ReadProfiles()
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		profile = "default"
+	case err != nil:
+		return "", "", err
+	default:
+		profile = profiles.Name
+	}
+	if profile == "" {
+		profile = "default"
+	}
+	settings, err := token.ReadSettings(profile)
+	if err != nil {
+		return "", "", err
+	}
+	return profile, settings.Token, nil
 }
 
 // effectiveToken reports the credential this invocation authenticates with.
