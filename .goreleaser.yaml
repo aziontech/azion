@@ -17,6 +17,8 @@ builds:
       - -X github.com/aziontech/azion-cli/pkg/constants.AuthURL={{ .Env.AUTH_URL }}
       - -X github.com/aziontech/azion-cli/pkg/constants.StorageApiURL={{ .Env.STORAGE_URL }}
       - -X github.com/aziontech/azion-cli/pkg/constants.StorageApiV6URL={{ .Env.STORAGE_V6_URL }}
+      - -X github.com/aziontech/azion-cli/pkg/constants.S3Region={{ .Env.S3_REGION }}
+      - -X github.com/aziontech/azion-cli/pkg/constants.S3Endpoint={{ .Env.S3_ENDPOINT }}
       - -X github.com/aziontech/azion-cli/pkg/cmd/deploy.DeployURL={{ .Env.CONSOLE }}
       - -X github.com/aziontech/azion-cli/pkg/cmd/deploy.ScriptID={{ .Env.SCRIPT_ID }}
     binary: azion
@@ -51,6 +53,8 @@ builds:
       - -X github.com/aziontech/azion-cli/pkg/constants.AuthURL={{ .Env.AUTH_URL }}
       - -X github.com/aziontech/azion-cli/pkg/constants.StorageApiURL={{ .Env.STORAGE_URL }}
       - -X github.com/aziontech/azion-cli/pkg/constants.StorageApiV6URL={{ .Env.STORAGE_V6_URL }}
+      - -X github.com/aziontech/azion-cli/pkg/constants.S3Region={{ .Env.S3_REGION }}
+      - -X github.com/aziontech/azion-cli/pkg/constants.S3Endpoint={{ .Env.S3_ENDPOINT }}
       - -X github.com/aziontech/azion-cli/pkg/cmd/deploy.DeployURL={{ .Env.CONSOLE }}
       - -X github.com/aziontech/azion-cli/pkg/cmd/deploy.ScriptID={{ .Env.SCRIPT_ID }}
     binary: azion

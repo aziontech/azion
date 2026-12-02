@@ -11,15 +11,11 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	msg "github.com/aziontech/azion-cli/messages/deploy"
+	"github.com/aziontech/azion-cli/pkg/constants"
 	"github.com/aziontech/azion-cli/pkg/contracts"
 	"github.com/aziontech/azion-cli/pkg/logger"
 
 	"go.uber.org/zap"
-)
-
-const (
-	region   = "us-east"
-	endpoint = "https://s3.us-east-005.azionstorage.net"
 )
 
 type CustomEndpointResolver struct {
@@ -37,12 +33,12 @@ func (e *CustomEndpointResolver) ResolveEndpoint(service, region string) (aws.En
 
 func New(s3AccessKey, s3SecretKey string) (aws.Config, error) {
 	endpointResolver := &CustomEndpointResolver{
-		URL:           endpoint,
-		SigningRegion: region,
+		URL:           constants.S3Endpoint,
+		SigningRegion: constants.S3Region,
 	}
 
 	cfg, err := config.LoadDefaultConfig(context.TODO(),
-		config.WithRegion(region),
+		config.WithRegion(constants.S3Region),
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(s3AccessKey, s3SecretKey, "")),
 		config.WithEndpointResolver(endpointResolver), // nolint
 	)

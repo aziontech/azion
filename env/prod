@@ -4,5 +4,7 @@ API_V6_URL=https://api.azion.com/v6
 AUTH_URL=https://sso.azion.com/api
 STORAGE_URL=https://api.azion.com/v4
 STORAGE_V6_URL=https://api.azion.com/v6
+S3_REGION=us-east
+S3_ENDPOINT=https://s3.us-east-005.azionstorage.net
 CONSOLE=https://console.azion.com
 SCRIPT_ID=17ac912d-5ce9-4806-9fa7-480779e43f58
