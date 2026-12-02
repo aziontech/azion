@@ -229,12 +229,16 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 	if err := output.Print(&listOut); err != nil {
 		return err
 	}
-	if stdout.err != nil {
-		return stdout.err
-	}
-	if o.factory.Out == "" && !logger.ShouldPrint() {
-		// --silent printed nothing: the page was not delivered.
-		return nil
+	// With --out the page is in the file once output.Print succeeds; stdout
+	// only gets the notice, whose failure does not undo the delivery.
+	if o.factory.Out == "" {
+		if stdout.err != nil {
+			return stdout.err
+		}
+		if !logger.ShouldPrint() {
+			// --silent printed nothing: the page was not delivered.
+			return nil
+		}
 	}
 	return o.Cursors.Save(profile, query, resp.GetContinuationToken())
 }

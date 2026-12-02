@@ -313,3 +313,29 @@ func TestListObjectsRefusesNegativePageSize(t *testing.T) {
 		assert.NotErrorIs(t, err, ErrNoListing)
 	}
 }
+
+// With --out the page is delivered to the file: a failing stdout, which only
+// gets the notice, still moves the cursor.
+func TestListObjectsOutSavedWithBrokenStdoutMovesTheCursor(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", objects, page("t2", "a.txt"), page("t3", "b.txt"))
+	l := newLister(t, fake)
+	_, err := l.run()
+	require.NoError(t, err)
+
+	f, _ := factory(t, fake)
+	f.IOStreams.Out = brokenStdout{}
+	f.Out = filepath.Join(t.TempDir(), "page.json")
+	o := NewObject(f)
+	o.Cursors = l.cursors
+	cmd := NewObjectCmd(o)
+	cmd.SetArgs([]string{"--bucket-name", "site", "--next-page"})
+
+	require.NoError(t, cmd.Execute())
+	data, err := os.ReadFile(f.Out)
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "b.txt")
+	next, _, err := l.cursors.Load("", cursorQuery{Target: registry.StorageV6Target(f), Bucket: "site", PageSize: 50})
+	require.NoError(t, err)
+	assert.Equal(t, "t3", next)
+}
