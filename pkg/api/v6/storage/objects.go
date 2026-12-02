@@ -139,12 +139,18 @@ func (c *Client) DeleteObject(ctx context.Context, bucket, key string) error {
 	return nil
 }
 
+// ErrRepeatedToken is the API handing back a continuation token it already
+// gave during the same listing. Tokens move forward through the keys, so a
+// repeat means no progress: following it would request the same page forever.
+var ErrRepeatedToken = errors.New("the storage API repeated an object listing continuation token")
+
 // DeleteAllObjects empties bucket, page by page, and returns how many objects
 // it deleted. Folder entries are skipped: they go away with their objects.
 func (c *Client) DeleteAllObjects(ctx context.Context, bucket string) (int, error) {
 	all := true
 	deleted := 0
 	token := ""
+	seen := map[string]bool{}
 	for {
 		page, err := c.ListObjects(ctx, bucket, ObjectListOptions{
 			PageSize: 1000, ContinuationToken: token, AllLevels: &all,
@@ -165,6 +171,10 @@ func (c *Client) DeleteAllObjects(ctx context.Context, bucket string) (int, erro
 		if !ok || next == nil || *next == "" {
 			return deleted, nil
 		}
+		if seen[*next] {
+			return deleted, ErrRepeatedToken
+		}
+		seen[*next] = true
 		token = *next
 	}
 }

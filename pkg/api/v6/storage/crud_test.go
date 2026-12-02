@@ -155,6 +155,27 @@ func TestDeleteAllObjectsFollowsPagesAndSkipsFolders(t *testing.T) {
 	assert.Equal(t, 0, api.Count("DELETE", objects+"/dir/"), "folders are not deleted one by one")
 }
 
+// A token the API already gave means no progress: emptying stops with what
+// it deleted so far instead of requesting the same page forever.
+func TestDeleteAllObjectsStopsOnARepeatedToken(t *testing.T) {
+	const objects = buckets + "/site/objects"
+	api := &v6test.API{}
+	api.On("GET", objects,
+		v6test.JSON(map[string]any{"continuation_token": "t1", "results": []any{object("a.txt", false)}}),
+		v6test.JSON(map[string]any{"continuation_token": "t2", "results": []any{object("dir/", true)}}),
+		// From here on the API keeps answering t1 with no objects: the fake
+		// repeats its last response, so without the guard this never ends.
+		v6test.JSON(map[string]any{"continuation_token": "t1", "results": []any{}}),
+	)
+	api.On("DELETE", objects+"/a.txt", v6test.Status(200, v6test.Data(map[string]any{"object_key": "a.txt"})))
+
+	n, err := client(api).DeleteAllObjects(context.Background(), "site")
+
+	require.ErrorIs(t, err, ErrRepeatedToken)
+	assert.Equal(t, 1, n, "the objects deleted before the repeat are counted")
+	assert.Equal(t, 3, api.Count("GET", objects))
+}
+
 func TestDeleteAllObjectsStopsOnError(t *testing.T) {
 	const objects = buckets + "/site/objects"
 	api := &v6test.API{}
