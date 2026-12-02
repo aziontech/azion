@@ -39,7 +39,10 @@ type factoryRoot struct {
 type flags struct {
 	tokenFlag  string
 	configFlag string
-	timeout    int
+	// preParsed is what preParseGlobalFlags read for --token and --config,
+	// which the command tree and the account were chosen from.
+	preParsed globalFlagValues
+	timeout   int
 	// configErr is why the folder given by --config could not be read.
 	configErr error
 }
@@ -62,6 +65,13 @@ func (fact *factoryRoot) persistentPreRunE(cmd *cobra.Command, _ []string) error
 		return msg.ErrorPrefix
 	}
 
+	// --token and --config were acted on before Cobra parsed them; if Cobra
+	// read them otherwise, the invocation is not run with values nothing
+	// validated.
+	if err := fact.checkPreParsed(cmd); err != nil {
+		return err
+	}
+
 	// --config is read before Cobra parses the flags; a failure there left
 	// this invocation without a credential rather than with the default one.
 	if fact.configErr != nil {
@@ -76,7 +86,7 @@ func (fact *factoryRoot) persistentPreRunE(cmd *cobra.Command, _ []string) error
 	// Config still holds the credential read at startup, which every API
 	// client asks for. From here on this invocation uses the validated one,
 	// the scheduled jobs included.
-	if fact.tokenFlag != "" {
+	if cmd.Flags().Changed("token") {
 		fact.factory.Config = overrideConfig(fact.factory.Config, map[string]string{"token": fact.tokenFlag})
 	}
 

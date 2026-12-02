@@ -44,10 +44,26 @@ func preRun(t *testing.T, tokenFlag string, rec *authRecorder) (*cmdutil.Factory
 		doPreCommandCheck: func(*cobra.Command, *factoryRoot) error { return nil },
 		execSchedules:     func(sf *cmdutil.Factory) { seenBySchedules = sf },
 	}
-	fact.tokenFlag = tokenFlag
+	var args []string
+	if tokenFlag != "" {
+		args = []string{"--token", tokenFlag}
+	}
 
-	require.NoError(t, fact.persistentPreRunE(&cobra.Command{}, nil))
+	require.NoError(t, fact.persistentPreRunE(parseLikeCLI(t, fact, args...), nil))
 	return f, seenBySchedules
+}
+
+// parseLikeCLI reads args the way an invocation does: the early pass for the
+// global flags first, then Cobra, on a command that also has a subcommand
+// flag (--object-key) taking a value.
+func parseLikeCLI(t *testing.T, fact *factoryRoot, args ...string) *cobra.Command {
+	t.Helper()
+	cmd := &cobra.Command{}
+	fact.setFlags(cmd)
+	cmd.Flags().String("object-key", "", "")
+	fact.preParseGlobalFlags(args)
+	require.NoError(t, cmd.ParseFlags(args))
+	return cmd
 }
 
 // --token is validated and saved by the pre-command check; the requests of
@@ -72,4 +88,61 @@ func TestWithoutTokenFlagTheStoredTokenIsUsed(t *testing.T) {
 
 	require.NoError(t, registry.StorageV6(f).DeleteObject(context.Background(), "site", "a.txt"))
 	assert.Equal(t, []string{"token stored-token"}, rec.auth)
+}
+
+// A flag-shaped value of another flag is a global flag to the early pass only.
+// The invocation stops instead of using a token nothing validated, or the
+// account of a folder Cobra did not read as --config.
+func TestGlobalFlagReadAsAnotherFlagsValueStops(t *testing.T) {
+	for name, args := range map[string][]string{
+		"--token":  {"--object-key", "--token=unvalidated"},
+		"-t":       {"--object-key", "-tunvalidated"},
+		"--config": {"--object-key", "--config=/other/settings.toml"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := &authRecorder{api: &v6test.API{}}
+			cfg := viper.New()
+			cfg.Set("token", "stored-token")
+			f := &cmdutil.Factory{
+				HttpClient: &http.Client{Transport: rec},
+				IOStreams:  &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
+				Config:     cfg,
+			}
+			checked, scheduled := false, false
+			fact := &factoryRoot{
+				factory:           f,
+				doPreCommandCheck: func(*cobra.Command, *factoryRoot) error { checked = true; return nil },
+				execSchedules:     func(*cmdutil.Factory) { scheduled = true },
+			}
+
+			err := fact.persistentPreRunE(parseLikeCLI(t, fact, args...), nil)
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "could not be read unambiguously")
+			assert.False(t, checked || scheduled, "nothing runs")
+			assert.Equal(t, "stored-token", f.Config.GetString("token"), "no override is installed")
+		})
+	}
+}
+
+// The same flags before the subcommand flag, or with its value given, are
+// read the same way by both passes.
+func TestGlobalFlagReadTheSameWayRuns(t *testing.T) {
+	for _, args := range [][]string{
+		{"--token", "flag-token", "--object-key", "a.txt"},
+		{"--object-key", "a.txt", "--token=flag-token"},
+		{"--object-key=--token=x", "--token", "flag-token"},
+	} {
+		cfg := viper.New()
+		cfg.Set("token", "stored-token")
+		f := &cmdutil.Factory{Config: cfg, IOStreams: &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}}}
+		fact := &factoryRoot{
+			factory:           f,
+			doPreCommandCheck: func(*cobra.Command, *factoryRoot) error { return nil },
+			execSchedules:     func(*cmdutil.Factory) {},
+		}
+
+		require.NoError(t, fact.persistentPreRunE(parseLikeCLI(t, fact, args...), nil), "%v", args)
+		assert.Equal(t, "flag-token", f.Config.GetString("token"), "%v", args)
+	}
 }

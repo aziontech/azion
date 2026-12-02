@@ -68,10 +68,10 @@ func TestConfigFlagUsesTheFolderAccount(t *testing.T) {
 	path := configFolder(t, "other", "other-token")
 	rec := deleteRecorder()
 	fact, f := defaultAccount(rec)
-	fact.configFlag = path
+	cmd := parseLikeCLI(t, fact, "--config", path)
 
 	fact.applyConfigFlag()
-	require.NoError(t, fact.persistentPreRunE(&cobra.Command{}, nil))
+	require.NoError(t, fact.persistentPreRunE(cmd, nil))
 
 	assert.Equal(t, "other", f.GetActiveProfile())
 	require.NoError(t, registry.StorageV6(f).DeleteBucket(context.Background(), "site"))
@@ -109,11 +109,10 @@ func TestTokenFlagWinsOverConfigFlag(t *testing.T) {
 	path := configFolder(t, "other", "other-token")
 	rec := deleteRecorder()
 	fact, f := defaultAccount(rec)
-	fact.configFlag = path
-	fact.tokenFlag = "flag-token"
+	cmd := parseLikeCLI(t, fact, "--config", path, "--token", "flag-token")
 
 	fact.applyConfigFlag()
-	require.NoError(t, fact.persistentPreRunE(&cobra.Command{}, nil))
+	require.NoError(t, fact.persistentPreRunE(cmd, nil))
 
 	require.NoError(t, registry.StorageV6(f).DeleteBucket(context.Background(), "site"))
 	assert.Equal(t, []string{"token flag-token"}, rec.auth)

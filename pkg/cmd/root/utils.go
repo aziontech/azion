@@ -2,6 +2,7 @@ package root
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -184,6 +185,33 @@ func (fact *factoryRoot) preParseGlobalFlags(args []string) {
 	if err := flags.Parse(args); err != nil {
 		logger.Debug("Could not pre-parse global flags; falling back to stored configuration", zap.Error(err))
 	}
+	fact.preParsed = globalFlagValues{token: fact.tokenFlag, config: fact.configFlag}
+}
+
+// globalFlagValues are the values of --token and --config, empty when unset.
+type globalFlagValues struct {
+	token, config string
+}
+
+// checkPreParsed compares what preParseGlobalFlags read with what Cobra read.
+// The early pass knows only the global flags, so a flag-shaped argument that
+// is really another flag's value (`--object-key --token=x`) is a global flag
+// to it and a value to Cobra. Cobra leaves the variable as the early pass set
+// it, so the flag's Changed state tells which reading was Cobra's.
+func (fact *factoryRoot) checkPreParsed(cmd *cobra.Command) error {
+	for _, f := range []struct{ name, pre string }{
+		{"token", fact.preParsed.token},
+		{"config", fact.preParsed.config},
+	} {
+		parsed := ""
+		if flag := cmd.Flags().Lookup(f.name); flag != nil && flag.Changed {
+			parsed = flag.Value.String()
+		}
+		if parsed != f.pre {
+			return fmt.Errorf(msg.ErrorAmbiguousGlobalFlag, f.name)
+		}
+	}
+	return nil
 }
 
 // applyConfigFlag points the CLI at the configuration folder given by --config
