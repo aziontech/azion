@@ -94,9 +94,10 @@ func TestEveryGenerationGetsBothTrees(t *testing.T) {
 }
 
 // TestV6GetsOnlyTheProjectAndGenericCommands pins what a v6 account sees: the
-// project commands and the ones that touch no resource API. The CRUD verbs
-// and every other command that calls the v4 API stay off the list until they
-// have a v6 implementation; adding one is a deliberate edit to this test.
+// project commands, the ones that touch no resource API, and the CRUD verbs
+// for the resources that have a v6 implementation. Every other command that
+// calls the v4 API stays off the list until it has one; adding one is a
+// deliberate edit to this test.
 func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 	byName := func(v apiversion.Version) map[string]*cobra.Command {
 		out := map[string]*cobra.Command{}
@@ -108,8 +109,9 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 	v4, v6 := byName(apiversion.V4), byName(apiversion.V6)
 
 	want := []string{
-		"build", "completion", "create", "delete", "deploy", "dev", "init",
-		"link", "login", "logout", "profiles", "reset", "version", "whoami",
+		"build", "completion", "create", "delete", "deploy", "describe", "dev",
+		"init", "link", "list", "login", "logout", "profiles", "reset", "update",
+		"version", "whoami",
 	}
 	got := make([]string, 0, len(v6))
 	for name := range v6 {
@@ -120,14 +122,38 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 		t.Errorf("v6 root:\n got  %v\n want %v", got, want)
 	}
 
-	// create and delete are there for profiles alone: no resource command.
-	for _, verb := range []string{"create", "delete"} {
+	// The CRUD verbs offer storage, the only resource with a v6
+	// implementation, and profile where it exists; nothing that calls the v3
+	// or v4 API.
+	wantSubs := map[string]string{
+		"create":   "profile,storage",
+		"delete":   "profile,storage",
+		"describe": "storage",
+		"list":     "storage",
+		"update":   "storage",
+	}
+	for verb, want := range wantSubs {
 		var subs []string
 		for _, c := range v6[verb].Commands() {
 			subs = append(subs, c.Name())
 		}
-		if strings.Join(subs, ",") != "profile" {
-			t.Errorf("v6 %s offers %v, want only [profile]", verb, subs)
+		sort.Strings(subs)
+		if strings.Join(subs, ",") != want {
+			t.Errorf("v6 %s offers %v, want [%s]", verb, subs, want)
+		}
+		storage := v6[verb].Commands()
+		for _, c := range storage {
+			if c.Name() != "storage" {
+				continue
+			}
+			var objs []string
+			for _, sc := range c.Commands() {
+				objs = append(objs, sc.Name())
+			}
+			sort.Strings(objs)
+			if strings.Join(objs, ",") != "bucket,object" {
+				t.Errorf("v6 %s storage offers %v, want [bucket object]", verb, objs)
+			}
 		}
 	}
 

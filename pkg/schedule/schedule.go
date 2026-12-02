@@ -143,13 +143,21 @@ func ExecSchedules(factory *cmdutil.Factory) {
 
 	scheds := []Schedule{}
 	for _, s := range schedules {
-		if CheckIf24HoursPassed(s.Time) {
-			if s.Kind == DELETE_BUCKET {
-				if err := TriggerDeleteBucket(factory, s.Name); err != nil {
-					logger.Debug("Event execution error", zap.Error(err))
-					scheds = append(scheds, s)
-				}
-			}
+		// A schedule that is not due yet is kept for a later run. Dropping it
+		// here, as this loop once did, lost every deletion scheduled less than
+		// 24 hours before the next command, which is every one of them.
+		if !CheckIf24HoursPassed(s.Time) {
+			scheds = append(scheds, s)
+			continue
+		}
+		trigger := triggers[s.Kind]
+		if trigger == nil {
+			logger.Debug("Unknown schedule kind, dropping it", zap.String("kind", s.Kind))
+			continue
+		}
+		if err := trigger(factory, s.Name); err != nil {
+			logger.Debug("Event execution error", zap.Error(err))
+			scheds = append(scheds, s)
 		}
 	}
 

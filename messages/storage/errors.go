@@ -11,3 +11,12 @@ const (
 	ERROR_DESCRIBE_OBJECT = "Failed to describe the object: %s. Check your settings and try again. If the error persists, contact Azion support."
 	ERROR_NO_EMPTY_BUCKET = "Unable to delete a non-empty bucket. Additionally, objects deleted within the last 24 hours are also taken into consideration"
 )
+
+// Used only by the v6 command tree.
+const (
+	ERROR_DESCRIBE_BUCKET = "Failed to describe the bucket: %s. Check your settings and try again. If the error persists, contact Azion support."
+	ERROR_LIST_OBJECT     = "Failed to list the objects: %s. Check your settings and try again. If the error persists, contact Azion support."
+	ERROR_UPDATE_OBJECT   = "Failed to update the object: %s. Check your settings and try again. If the error persists, contact Azion support."
+	ERROR_EMPTY_BUCKET    = "Failed to empty the bucket: %s. Check your settings and try again. If the error persists, contact Azion support."
+	ERROR_SCHEDULE_BUCKET = "Failed to schedule the deletion of bucket %s: %s"
+)
