@@ -12,7 +12,6 @@ import (
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/utils"
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )
 
@@ -46,8 +45,6 @@ func (l *login) terminalLogin(cmd *cobra.Command) error {
 		return err
 	}
 
-	viper.SetDefault("token", resp.Token)
-
 	date, err := cmdPersToken.ParseExpirationDate(time.Now(), "1m")
 	if err != nil {
 		logger.Debug("Error while formatting expiration date", zap.Error(err))
@@ -57,7 +54,9 @@ func (l *login) terminalLogin(cmd *cobra.Command) error {
 	request := api.Request{}
 	request.SetName(l.Username)
 	request.SetExpiresAt(date)
-	clientPersonalToken := api.NewClient(l.factory.HttpClient, l.factory.Config.GetString("api_url"), l.factory.Config.GetString("token"))
+	// The temporary credential is handed to the client directly: the
+	// configured token can be another account's (--token, AZIONCLI_TOKEN).
+	clientPersonalToken := api.NewClient(l.factory.HttpClient, l.factory.Config.GetString("api_url"), resp.Token)
 	response, err := clientPersonalToken.Create(context.Background(), &request)
 	if err != nil {
 		return fmt.Errorf(msg.ErrorLogin.Error(), err.Error())

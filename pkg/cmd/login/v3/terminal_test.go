@@ -8,6 +8,9 @@ import (
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/pkg/testutils"
 	"github.com/aziontech/azion-cli/pkg/token"
+	"github.com/spf13/viper"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zapcore"
 )
 
@@ -132,4 +135,45 @@ func Test_login_terminalLogin(t *testing.T) {
 			}
 		})
 	}
+}
+
+// tempToken issues a fixed temporary credential for the username and password.
+type tempToken struct{ token.TokenMock }
+
+func (*tempToken) Create(string) (*token.Response, error) {
+	return &token.Response{Token: "temp-token"}, nil
+}
+
+// The personal token is issued with the credential of the username and
+// password, never with the configured token, which can be another account's.
+func TestTerminalLoginIssuesWithTheTemporaryCredential(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	originalConfirmFn := confirmFn
+	confirmFn = func(bool, string, bool) bool { return false }
+	defer func() { confirmFn = originalConfirmFn }()
+
+	mock := &httpmock.Registry{}
+	mock.Register(httpmock.REST("POST", "iam/personal_tokens"), httpmock.JSONFromFile("./.fixtures/response.json"))
+	f, _, _ := testutils.NewFactory(mock)
+	f.Config.(*viper.Viper).Set("token", "other-account-token")
+	l := &login{
+		factory:     f,
+		run:         func(string) error { return nil },
+		token:       &tempToken{},
+		marshalToml: func(any) ([]byte, error) { return nil, nil },
+		askOne: func(_ survey.Prompt, response any, _ ...survey.AskOpt) error {
+			if p, ok := response.(*string); ok {
+				*p = "terminal"
+			}
+			return nil
+		},
+	}
+	c := cmd(l)
+	c.SetArgs([]string{"--username", "max", "--password", "1235"})
+
+	require.NoError(t, c.Execute())
+	require.Len(t, mock.Requests, 1)
+	auth := mock.Requests[0].Header.Get("Authorization")
+	assert.Contains(t, auth, "temp-token")
+	assert.NotContains(t, auth, "other-account-token")
 }
