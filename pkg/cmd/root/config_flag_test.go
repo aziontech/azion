@@ -234,3 +234,56 @@ func TestConfigFlagEmptyProfileVariableIsUnset(t *testing.T) {
 	assert.Equal(t, "other", f.GetActiveProfile())
 	assert.Equal(t, "other-token", f.Config.GetString("token"))
 }
+
+// A profile folder or settings file that is a link is refused: the link
+// could lead to another account's credentials outside the folder.
+func TestConfigFlagRefusesLinkedProfiles(t *testing.T) {
+	for name, link := range map[string]func(t *testing.T, dir, victim string){
+		"linked profile folder": func(t *testing.T, dir, victim string) {
+			require.NoError(t, os.Symlink(victim, filepath.Join(dir, "other")))
+		},
+		"linked settings file": func(t *testing.T, dir, victim string) {
+			require.NoError(t, os.MkdirAll(filepath.Join(dir, "other"), 0o700))
+			require.NoError(t, os.Symlink(filepath.Join(victim, config.DEFAULT_SETTINGS), filepath.Join(dir, "other", config.DEFAULT_SETTINGS)))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := configFolder(t, "", "")
+			dir := filepath.Dir(path)
+			victim := filepath.Join(t.TempDir(), "victim")
+			require.NoError(t, os.MkdirAll(victim, 0o700))
+			require.NoError(t, os.WriteFile(filepath.Join(victim, config.DEFAULT_SETTINGS), []byte(`token = "victim-token"`), 0o600))
+			require.NoError(t, config.SetPath(path))
+			require.NoError(t, token.WriteProfiles(token.Profile{Name: "other"}))
+			require.NoError(t, config.SetPath(filepath.Join(config.DEFAULT_DIR, config.DEFAULT_SETTINGS)))
+			link(t, dir, victim)
+
+			fact, f := defaultAccount(deleteRecorder())
+			fact.configFlag = path
+			fact.applyConfigFlag()
+
+			require.Error(t, fact.configErr)
+			assert.Contains(t, fact.configErr.Error(), "link or a special file")
+			assert.Empty(t, f.Config.GetString("token"))
+		})
+	}
+}
+
+// With an unusable --config folder, the API version is not looked up or
+// cached in any profile, even with --token.
+func TestConfigErrorSkipsTheVersionCache(t *testing.T) {
+	path := configFolder(t, "", "")
+	require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(path), config.DEFAULT_PROFILES), []byte("{not toml"), 0o600))
+	rec := &authRecorder{api: &v6test.API{}}
+	fact, _ := defaultAccount(rec)
+	fact.configFlag = path
+	fact.tokenFlag = "flag-token"
+	fact.applyConfigFlag()
+	require.Error(t, fact.configErr)
+
+	fact.resolveAPIVersion()
+
+	assert.Empty(t, rec.auth, "no lookup is made")
+	_, err := os.Stat(filepath.Join(filepath.Dir(path), "default", config.DEFAULT_SETTINGS))
+	assert.ErrorIs(t, err, os.ErrNotExist, "nothing is cached in the folder")
+}

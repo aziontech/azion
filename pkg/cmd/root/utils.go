@@ -26,6 +26,11 @@ import (
 // the credential that produced it, so a new login, a profile switch or a
 // different token re-resolves instead of trusting a stale answer.
 func (fact *factoryRoot) resolveAPIVersion() apiversion.Version {
+	// The --config folder could not be used and the invocation will stop:
+	// nothing is read from or cached in a profile on its behalf.
+	if fact.configErr != nil {
+		return apiversion.Select(apiversion.AccountInfo{})
+	}
 	tok := fact.effectiveToken()
 
 	// With no credential there is nothing to ask about; this is the logged-out
@@ -285,11 +290,42 @@ func readConfigFolder(path, profile string) (string, string, error) {
 	if !validProfileName(profile) {
 		return "", "", fmt.Errorf(msg.ErrorInvalidProfileName, profile)
 	}
+	if err := checkProfilePath(profile); err != nil {
+		return "", "", err
+	}
 	settings, err := token.ReadSettings(profile)
 	if err != nil {
 		return "", "", err
 	}
 	return profile, settings.Token, nil
+}
+
+// checkProfilePath makes sure the profile's folder and settings file, where
+// they exist, are a real folder and a regular file in the --config folder.
+// ReadSettings follows links, so a link there could read another account's
+// credentials or write the version cache elsewhere.
+func checkProfilePath(profile string) error {
+	dir := config.Dir()
+	profileDir := filepath.Join(dir.Dir, profile)
+	for _, c := range []struct {
+		path string
+		ok   func(os.FileMode) bool
+	}{
+		{profileDir, os.FileMode.IsDir},
+		{filepath.Join(profileDir, dir.Settings), os.FileMode.IsRegular},
+	} {
+		info, err := os.Lstat(c.path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !c.ok(info.Mode()) {
+			return fmt.Errorf(msg.ErrorUnsafeProfilePath, c.path)
+		}
+	}
+	return nil
 }
 
 // validProfileName reports whether name is a single path component.
