@@ -3,7 +3,9 @@ package storage
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/v6test"
@@ -182,4 +184,46 @@ func TestDeleteObject(t *testing.T) {
 
 	require.NoError(t, cmd.Execute())
 	assert.Contains(t, out.String(), "Object a/b.txt was deleted successfully")
+}
+
+// Confirming in the terminal keeps --format json parsable: the question is
+// asked on stderr and only the result goes to stdout.
+func TestDeleteBucketConfirmedJSONOutputIsParsable(t *testing.T) {
+	const objects = buckets + "/site/objects"
+	api := &v6test.API{}
+	api.On("DELETE", buckets+"/site", notEmpty())
+	api.On("GET", objects, v6test.JSON(map[string]any{"continuation_token": nil, "results": []any{
+		map[string]any{"key": "index.html"},
+	}}))
+	api.On("DELETE", objects+"/index.html", v6test.Status(200, v6test.Data(map[string]any{"object_key": "index.html"})))
+
+	f, out := factory(api)
+	f.Format = "json"
+	f.IOStreams.In = io.NopCloser(strings.NewReader("y\n"))
+	stderr := &bytes.Buffer{}
+	f.IOStreams.Err = stderr
+	b := NewBucket(f)
+	var scheduled []string
+	b.Schedule = func(name string) error { scheduled = append(scheduled, name); return nil }
+	cmd := NewBucketCmd(b)
+	cmd.SetArgs([]string{"--name", "site"})
+
+	require.NoError(t, cmd.Execute(), api.Summary())
+	assert.Equal(t, []string{"site"}, scheduled)
+	var result map[string]any
+	require.NoError(t, json.Unmarshal(out.Bytes(), &result), "output: %q", out.String())
+	assert.NotEmpty(t, stderr.String(), "the question is asked on stderr")
+}
+
+// Without an answer (stdin closed), the bucket is not emptied.
+func TestDeleteBucketNoAnswerTouchesNothing(t *testing.T) {
+	api := &v6test.API{}
+	api.On("DELETE", buckets+"/site", notEmpty())
+	f, _ := factory(api)
+	f.IOStreams.In = io.NopCloser(strings.NewReader(""))
+	cmd := NewBucketCmd(NewBucket(f))
+	cmd.SetArgs([]string{"--name", "site"})
+
+	require.NoError(t, cmd.Execute())
+	assert.Equal(t, 0, api.Count("GET", buckets+"/site/objects"))
 }

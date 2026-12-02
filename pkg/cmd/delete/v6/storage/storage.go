@@ -56,9 +56,13 @@ type Bucket struct {
 }
 
 func NewBucket(f *cmdutil.Factory) *Bucket {
+	// The confirmation goes to stderr: stdout carries the result, which
+	// --format json must leave parsable.
+	prompts := storagev6.DefaultPrompts()
+	prompts.Confirm = storagev6.ConfirmOn(f.IOStreams.In, f.IOStreams.Err)
 	return &Bucket{
 		factory: f,
-		prompts: storagev6.DefaultPrompts(),
+		prompts: prompts,
 		Delete: func(ctx context.Context, name string) error {
 			return registry.StorageV6(f).DeleteBucket(ctx, name)
 		},
