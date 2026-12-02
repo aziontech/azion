@@ -231,8 +231,13 @@ func writeFile(path string, content io.Reader) error {
 	if _, err := io.Copy(tmp, content); err != nil {
 		return err
 	}
-	if err := tmp.Chmod(0o644); err != nil {
-		return err
+	// The temporary file is private (0600). A file being replaced keeps its
+	// own permissions; a new one stays private, whatever the umask would allow,
+	// since the content can come from a private bucket.
+	if info, err := os.Stat(path); err == nil {
+		if err := tmp.Chmod(info.Mode().Perm()); err != nil {
+			return err
+		}
 	}
 	if err := tmp.Close(); err != nil {
 		return err
