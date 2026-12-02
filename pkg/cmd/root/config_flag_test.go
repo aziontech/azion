@@ -183,3 +183,54 @@ func TestValidProfileName(t *testing.T) {
 		assert.Equal(t, want, validProfileName(name), "%q", name)
 	}
 }
+
+// An empty AZIONCLI_TOKEN is unset to Viper, which then answers with the
+// default folder's token: the folder's token must be installed anyway.
+func TestConfigFlagEmptyTokenVariableIsUnset(t *testing.T) {
+	path := configFolder(t, "other", "other-token")
+	t.Setenv("AZIONCLI_TOKEN", "")
+	rec := deleteRecorder()
+	fact, f := defaultAccount(rec)
+	fact.configFlag = path
+
+	fact.applyConfigFlag()
+
+	require.NoError(t, fact.configErr)
+	require.NoError(t, registry.StorageV6(f).DeleteBucket(context.Background(), "site"))
+	assert.Equal(t, []string{"token other-token"}, rec.auth)
+}
+
+// AZIONCLI_ACTIVE_PROFILE picks one of the folder's profiles, and the token
+// is that profile's, not the one profiles.json names.
+func TestConfigFlagProfileVariablePicksTheToken(t *testing.T) {
+	path := configFolder(t, "other", "other-token")
+	require.NoError(t, config.SetPath(path))
+	require.NoError(t, token.WriteSettings(token.Settings{Token: "second-token"}, "second"))
+	require.NoError(t, config.SetPath(filepath.Join(config.DEFAULT_DIR, config.DEFAULT_SETTINGS)))
+	t.Setenv("AZIONCLI_ACTIVE_PROFILE", "second")
+	rec := deleteRecorder()
+	fact, f := defaultAccount(rec)
+	f.Config.(*viper.Viper).Set("active_profile", "second")
+	fact.configFlag = path
+
+	fact.applyConfigFlag()
+
+	require.NoError(t, fact.configErr)
+	assert.Equal(t, "second", f.GetActiveProfile())
+	require.NoError(t, registry.StorageV6(f).DeleteBucket(context.Background(), "site"))
+	assert.Equal(t, []string{"token second-token"}, rec.auth)
+}
+
+// An empty AZIONCLI_ACTIVE_PROFILE is unset: profiles.json picks the profile.
+func TestConfigFlagEmptyProfileVariableIsUnset(t *testing.T) {
+	path := configFolder(t, "other", "other-token")
+	t.Setenv("AZIONCLI_ACTIVE_PROFILE", "")
+	fact, f := defaultAccount(deleteRecorder())
+	fact.configFlag = path
+
+	fact.applyConfigFlag()
+
+	require.NoError(t, fact.configErr)
+	assert.Equal(t, "other", f.GetActiveProfile())
+	assert.Equal(t, "other-token", f.Config.GetString("token"))
+}

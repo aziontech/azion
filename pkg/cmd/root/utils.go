@@ -226,8 +226,9 @@ func (fact *factoryRoot) checkPreParsed(cmd *cobra.Command) error {
 // factory's Config keeps answering with them, so the API clients would act on
 // the default account. Both are read again here, from the new folder.
 //
-// The environment keeps its precedence (AZIONCLI_TOKEN,
-// AZIONCLI_ACTIVE_PROFILE), and --token still wins over the token read here.
+// A non-empty AZIONCLI_TOKEN keeps its precedence, and a non-empty
+// AZIONCLI_ACTIVE_PROFILE picks which of the folder's profiles is used, its
+// token included. --token still wins over the token read here.
 // When the folder cannot be read, the token is blanked rather than left to
 // the default account, and persistentPreRunE reports the error before any
 // command runs.
@@ -236,44 +237,50 @@ func (fact *factoryRoot) applyConfigFlag() {
 		return
 	}
 
-	profile, tok, err := readConfigFolder(fact.configFlag)
+	// AZIONCLI_ACTIVE_PROFILE picks the folder's profile; otherwise its
+	// profiles.json does. Either way the token is that same profile's. Viper
+	// treats an empty variable as unset, and so does this.
+	var selected string
+	if os.Getenv("AZIONCLI_ACTIVE_PROFILE") != "" {
+		selected = fact.factory.GetActiveProfile()
+	}
+	profile, tok, err := readConfigFolder(fact.configFlag, selected)
 	if err != nil {
 		logger.Debug("Could not read the --config folder", zap.Error(err))
 		fact.configErr = err
 		profile, tok = "default", ""
 	}
 
-	values := map[string]string{}
-	if _, set := os.LookupEnv("AZIONCLI_TOKEN"); !set {
+	values := map[string]string{"active_profile": profile}
+	if err != nil || os.Getenv("AZIONCLI_TOKEN") == "" {
 		values["token"] = tok
-	}
-	if _, set := os.LookupEnv("AZIONCLI_ACTIVE_PROFILE"); !set {
-		values["active_profile"] = profile
 	}
 	fact.factory.Config = overrideConfig(fact.factory.Config, values)
 }
 
 // readConfigFolder points the CLI at the folder of the --config file and
-// returns its active profile, "default" when it has none saved, and that
-// profile's token.
-func readConfigFolder(path string) (profile, tok string, err error) {
+// returns the profile to use and that profile's token. The profile is the
+// given one when not empty, else the folder's active profile, "default" when
+// it has none saved.
+func readConfigFolder(path, profile string) (string, string, error) {
 	if err := config.SetPath(path); err != nil {
 		return "", "", err
 	}
-	profiles, _, err := token.ReadProfiles()
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		profile = "default"
-	case err != nil:
-		return "", "", err
-	default:
-		profile = profiles.Name
+	if profile == "" {
+		profiles, _, err := token.ReadProfiles()
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+		case err != nil:
+			return "", "", err
+		default:
+			profile = profiles.Name
+		}
 	}
 	if profile == "" {
 		profile = "default"
 	}
-	// The name comes from the folder's profiles.json, which can be someone
-	// else's checkout: it must name a folder inside it, never a path that
+	// The name can come from the folder's profiles.json, which can be
+	// someone else's checkout: it must name a folder inside it, never a path that
 	// reaches another profile's credentials or creates files elsewhere.
 	if !validProfileName(profile) {
 		return "", "", fmt.Errorf(msg.ErrorInvalidProfileName, profile)
