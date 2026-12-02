@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,10 +11,12 @@ import (
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/v6test"
+	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/pkg/registry"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap/zapcore"
 )
 
 func TestListBuckets(t *testing.T) {
@@ -228,4 +231,64 @@ func TestListObjectsCursorBelongsToItsTarget(t *testing.T) {
 
 	require.ErrorIs(t, cmd.Execute(), ErrNoListing)
 	assert.Equal(t, 1, fake.Count("GET", objects), "the other account's cursor is not sent")
+}
+
+type brokenStdout struct{ short bool }
+
+func (b brokenStdout) Write(p []byte) (int, error) {
+	if b.short {
+		return len(p) / 2, nil
+	}
+	return 0, errors.New("no space left on device")
+}
+
+// A page that did not reach stdout must not move the cursor either: the
+// output helpers drop stdout write errors, so the command catches them.
+func TestListObjectsStdoutFailureKeepsTheCursor(t *testing.T) {
+	for name, out := range map[string]brokenStdout{"write error": {}, "short write": {short: true}} {
+		for _, format := range []string{"", "json"} {
+			t.Run(name+" "+format, func(t *testing.T) {
+				fake := &v6test.API{}
+				fake.On("GET", objects, page("t2", "a.txt"), page("t3", "b.txt"))
+				l := newLister(t, fake)
+				_, err := l.run()
+				require.NoError(t, err)
+
+				f, _ := factory(t, fake)
+				f.IOStreams.Out = out
+				f.Format = format
+				o := NewObject(f)
+				o.Cursors = l.cursors
+				cmd := NewObjectCmd(o)
+				cmd.SetArgs([]string{"--bucket-name", "site", "--next-page"})
+
+				require.Error(t, cmd.Execute())
+				next, _, err := l.cursors.Load("", cursorQuery{Target: registry.StorageV6Target(f), Bucket: "site", PageSize: 50})
+				require.NoError(t, err)
+				assert.Equal(t, "t2", next)
+			})
+		}
+	}
+}
+
+// --silent prints nothing, so the page was not delivered and the cursor stays.
+func TestListObjectsSilentKeepsTheCursor(t *testing.T) {
+	fake := &v6test.API{}
+	fake.On("GET", objects, page("t2", "a.txt"), page("t3", "b.txt"))
+	l := newLister(t, fake)
+	_, err := l.run()
+	require.NoError(t, err)
+
+	f, _ := factory(t, fake)
+	logger.New(zapcore.ErrorLevel)
+	t.Cleanup(func() { logger.New(zapcore.DebugLevel) })
+	o := NewObject(f)
+	o.Cursors = l.cursors
+	cmd := NewObjectCmd(o)
+	cmd.SetArgs([]string{"--bucket-name", "site", "--next-page"})
+
+	require.NoError(t, cmd.Execute())
+	next, _, err := l.cursors.Load("", cursorQuery{Target: registry.StorageV6Target(f), Bucket: "site", PageSize: 50})
+	require.NoError(t, err)
+	assert.Equal(t, "t2", next)
 }

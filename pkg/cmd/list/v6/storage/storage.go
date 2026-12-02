@@ -5,6 +5,7 @@ package storage
 import (
 	"context"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/MakeNowJust/heredoc"
@@ -16,6 +17,7 @@ import (
 	"github.com/aziontech/azion-cli/pkg/cmd/storagev6"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/contracts"
+	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/pkg/output"
 	"github.com/aziontech/azion-cli/pkg/registry"
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
@@ -194,10 +196,13 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf(msg.ERROR_LIST_OBJECT, err)
 	}
 
+	// The output helpers drop write errors on stdout, so the writer records
+	// them: a page that did not reach stdout must not move the cursor.
+	stdout := &pageWriter{Writer: o.factory.IOStreams.Out}
 	listOut := output.ListOutput{
 		Columns: []string{"KEY", "LAST MODIFIED"},
 		GeneralOutput: output.GeneralOutput{
-			Out:   o.factory.IOStreams.Out,
+			Out:   stdout,
 			Flags: o.factory.Flags,
 		},
 	}
@@ -218,7 +223,32 @@ func (o *Object) RunE(cmd *cobra.Command, args []string) error {
 	if err := output.Print(&listOut); err != nil {
 		return err
 	}
+	if stdout.err != nil {
+		return stdout.err
+	}
+	if o.factory.Out == "" && !logger.ShouldPrint() {
+		// --silent printed nothing: the page was not delivered.
+		return nil
+	}
 	return o.Cursors.Save(profile, query, resp.GetContinuationToken())
+}
+
+// pageWriter passes writes through and keeps the first error, a short write
+// included.
+type pageWriter struct {
+	io.Writer
+	err error
+}
+
+func (w *pageWriter) Write(p []byte) (int, error) {
+	n, err := w.Writer.Write(p)
+	if err == nil && n != len(p) {
+		err = io.ErrShortWrite
+	}
+	if w.err == nil {
+		w.err = err
+	}
+	return n, err
 }
 
 // formatTime prints t in RFC 3339, and nothing for the zero time the API
