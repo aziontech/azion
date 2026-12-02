@@ -13,6 +13,7 @@ var (
 	ErrorDeployRemote             = errors.New("Failed to read the response from remote deploy process. Please verify if your deploy finished successfully, and update your azion.json file, if necessary.")
 	ErrorUnableSDKConfig          = "Unable to load SDK config, "
 	ErrorS3ConfigMissing          = errors.New("The Object Storage S3 region or endpoint is not configured in this build of the CLI. Download an official release or rebuild it with S3_REGION and S3_ENDPOINT set in the env file")
+	ErrorS3EndpointInvalid        = errors.New("The Object Storage S3 endpoint configured in this build of the CLI is invalid. It must be an HTTPS URL with a host and no credentials. Download an official release or rebuild it with a valid S3_ENDPOINT in the env file")
 	ErrorUploadFileBucket         = "Failed to upload file to bucket %s: %w"
 	ErrorCreateZip                = "Failed to create zip file %s: %w"
 	ErrorRelPath                  = "Error determining relative path for %s: %v"

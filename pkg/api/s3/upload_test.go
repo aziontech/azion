@@ -67,4 +67,32 @@ func TestNew(t *testing.T) {
 			assert.ErrorIs(t, err, msg.ErrorS3ConfigMissing)
 		})
 	}
+
+	invalidEndpoints := []struct {
+		name     string
+		endpoint string
+	}{
+		{"plain http", "http://s3.test.example.com"},
+		{"https without host", "https://"},
+		{"https with port only", "https://:443"},
+		{"embedded credentials", "https://user:pass@s3.test.example.com"},
+		{"embedded username", "https://user@s3.test.example.com"},
+		{"no scheme", "s3.test.example.com"},
+		{"unparsable", "https://s3.test.example.com/%zz"},
+	}
+	for _, tt := range invalidEndpoints {
+		t.Run("rejects endpoint: "+tt.name, func(t *testing.T) {
+			setS3Config(t, region, tt.endpoint)
+
+			_, err := New("access", "secret")
+			assert.ErrorIs(t, err, msg.ErrorS3EndpointInvalid)
+		})
+	}
+
+	t.Run("accepts endpoint with port and path", func(t *testing.T) {
+		setS3Config(t, region, "https://s3.test.example.com:8443/base")
+
+		_, err := New("access", "secret")
+		require.NoError(t, err)
+	})
 }

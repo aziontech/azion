@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -31,9 +32,22 @@ func (e *CustomEndpointResolver) ResolveEndpoint(service, region string) (aws.En
 	}, nil
 }
 
+// isValidEndpoint reports whether endpoint is an HTTPS URL with a host and
+// no embedded credentials, so signed uploads are never sent in plaintext.
+func isValidEndpoint(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return false
+	}
+	return u.Scheme == "https" && u.Hostname() != "" && u.User == nil
+}
+
 func New(s3AccessKey, s3SecretKey string) (aws.Config, error) {
 	if constants.S3Region == "" || constants.S3Endpoint == "" {
 		return aws.Config{}, msg.ErrorS3ConfigMissing
+	}
+	if !isValidEndpoint(constants.S3Endpoint) {
+		return aws.Config{}, msg.ErrorS3EndpointInvalid
 	}
 
 	endpointResolver := &CustomEndpointResolver{
