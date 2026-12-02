@@ -12,3 +12,10 @@ var (
 	LimitFlag        = "Defines how many logs will be shown per request"
 	NewLogs          = "Waiting for the next event..."
 )
+
+// "cells" is this command's former name, kept as a hidden alias so existing
+// scripts keep working. TODO: drop the alias and these messages in the next major release.
+var (
+	DeprecatedAlias        = "cells"
+	DeprecatedAliasWarning = "Warning: 'azion logs cells' is deprecated and will be removed in the next major release; use 'azion logs function' instead\n"
+)

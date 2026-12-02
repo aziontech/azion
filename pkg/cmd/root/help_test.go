@@ -4,8 +4,12 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/aziontech/azion-cli/pkg/cmd/logs"
+	"github.com/aziontech/azion-cli/pkg/httpmock"
+	"github.com/aziontech/azion-cli/pkg/testutils"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHasFailed(t *testing.T) {
@@ -124,5 +128,29 @@ func TestIsRootCmd(t *testing.T) {
 			result := isRootCmd(cmd)
 			assert.Equal(t, tt.expectedResult, result)
 		})
+	}
+}
+
+// "azion logs cells" is a deprecated alias of "azion logs function": it must
+// keep working but must not show up in any help text.
+func TestLogsHelpDoesNotMentionCellsAlias(t *testing.T) {
+	f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+
+	root := &cobra.Command{Use: "azion"}
+	logsCmd := logs.NewCmd(f)
+	root.AddCommand(logsCmd)
+
+	functionCmd, _, err := logsCmd.Find([]string{"function"})
+	require.NoError(t, err)
+
+	for _, c := range []*cobra.Command{logsCmd, functionCmd} {
+		var out bytes.Buffer
+		root.SetOut(&out)
+		root.SetErr(&out)
+
+		rootHelpFunc(c, []string{c.Name(), "--help"})
+
+		assert.NotEmpty(t, out.String(), c.CommandPath())
+		assert.NotContains(t, out.String(), "cells", c.CommandPath())
 	}
 }

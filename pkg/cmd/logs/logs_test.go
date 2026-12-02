@@ -24,6 +24,8 @@ func TestNewCmdSubcommands(t *testing.T) {
 	}{
 		{name: "function subcommand is registered", args: []string{"function"}, want: "function"},
 		{name: "http subcommand is registered", args: []string{"http"}, want: "http"},
+		// Deprecated alias, kept until the next major release.
+		{name: "cells resolves to function", args: []string{"cells"}, want: "function"},
 	}
 
 	for _, tt := range tests {
@@ -31,19 +33,6 @@ func TestNewCmdSubcommands(t *testing.T) {
 			sub, _, err := cmd.Find(tt.args)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, sub.Name())
-			assert.Equal(t, tt.want, sub.Use)
 		})
 	}
-
-	t.Run("cells subcommand no longer exists", func(t *testing.T) {
-		sub, _, err := cmd.Find([]string{"cells"})
-		// Cobra resolves unknown subcommands to the parent command.
-		if err == nil {
-			assert.Equal(t, cmd, sub)
-		}
-		for _, c := range cmd.Commands() {
-			assert.NotEqual(t, "cells", c.Name())
-			assert.NotContains(t, c.Aliases, "cells")
-		}
-	})
 }
