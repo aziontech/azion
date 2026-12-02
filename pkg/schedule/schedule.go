@@ -56,10 +56,10 @@ type Schedule struct {
 	Name string    `json:"name"`
 	Time time.Time `json:"time"` // schedule creation time
 	Kind string    `json:"kind"`
-	// Target binds a v6 job to the storage endpoint and credential that
+	// Target binds a job to the storage endpoint and credential that
 	// scheduled it, as a hash. A later command may run with another token or
-	// endpoint (AZIONCLI_TOKEN, AZIONCLI_STORAGE_V6_URL), and the retry must
-	// not reach a same-named bucket there.
+	// endpoint (--token, AZIONCLI_TOKEN, AZIONCLI_STORAGE_URL), and the retry
+	// must not reach a same-named bucket there.
 	Target string `json:"target,omitempty"`
 }
 
@@ -69,8 +69,8 @@ func NewSchedule(fact *Factory, cmdFactory *cmdutil.Factory, name string, kind s
 	factory.Schedule.Time = time.Now()
 	factory.Schedule.Kind = kind
 	factory.Schedule.Target = ""
-	if kind == DELETE_BUCKET_V6 && cmdFactory != nil {
-		factory.Schedule.Target = v6Target(cmdFactory)
+	if target := targets[kind]; target != nil && cmdFactory != nil {
+		factory.Schedule.Target = target(cmdFactory)
 	}
 
 	var activeProfile string
@@ -152,6 +152,19 @@ func ExecSchedules(factory *cmdutil.Factory) {
 
 	scheds := []Schedule{}
 	for _, s := range schedules {
+		var here string
+		if target := targets[s.Kind]; target != nil {
+			here = target(factory)
+			// Legacy deletions written by released CLIs carry no target. They
+			// are bound to the first account that sees them, before the due
+			// check, so a token switched later (--token is saved to the
+			// profile) never inherits them. The root runs the schedules with
+			// the account read at startup before any --token takes over.
+			if s.Target == "" && s.Kind == DELETE_BUCKET {
+				s.Target = here
+			}
+		}
+
 		// A schedule that is not due yet is kept for a later run. Dropping it
 		// here, as this loop once did, lost every deletion scheduled less than
 		// 24 hours before the next command, which is every one of them.
@@ -159,18 +172,18 @@ func ExecSchedules(factory *cmdutil.Factory) {
 			scheds = append(scheds, s)
 			continue
 		}
-		if s.Kind == DELETE_BUCKET_V6 {
+		if targets[s.Kind] != nil {
 			switch s.Target {
 			case "":
 				// Nothing tells where it was scheduled, so it cannot be run
-				// safely; only unreleased builds wrote such entries.
-				logger.Debug("Dropping a v6 schedule without a target", zap.String("name", s.Name))
+				// safely; only unreleased builds wrote such v6 entries.
+				logger.Debug("Dropping a schedule without a target", zap.String("name", s.Name))
 				continue
-			case v6Target(factory):
+			case here:
 			default:
 				// Scheduled against another endpoint or credential: kept for
 				// a run that has those again, never sent here.
-				logger.Debug("Skipping a v6 schedule for another target", zap.String("name", s.Name))
+				logger.Debug("Skipping a schedule for another target", zap.String("name", s.Name))
 				scheds = append(scheds, s)
 				continue
 			}

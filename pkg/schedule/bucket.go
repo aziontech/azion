@@ -48,5 +48,9 @@ var triggers = map[string]func(*cmdutil.Factory, string) error{
 	DELETE_BUCKET_V6: TriggerDeleteBucketV6,
 }
 
-// v6Target is where a v6 job was scheduled and where a command now runs.
-var v6Target = registry.StorageV6Target
+// targets says, for each kind, where a job was scheduled and where a command
+// now runs: the storage endpoint and the credential, as a hash.
+var targets = map[string]func(*cmdutil.Factory) string{
+	DELETE_BUCKET:    registry.LegacyStorageTarget,
+	DELETE_BUCKET_V6: registry.StorageV6Target,
+}

@@ -3,7 +3,10 @@ package schedule
 import (
 	"bytes"
 	"encoding/json"
+	"io"
+	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,4 +133,102 @@ func TestNewScheduleRecordsTheV6Target(t *testing.T) {
 	require.Len(t, written, 1)
 	assert.Equal(t, apiversion.TokenHash("https://storage.example\x00secret-token"), written[0].Target)
 	assert.NotContains(t, string(raw), "secret-token")
+}
+
+// fakeFile serves stored as the schedule file and records what is written.
+func fakeFile(t *testing.T, stored []Schedule) *[]Schedule {
+	t.Helper()
+	data, err := json.Marshal(stored)
+	require.NoError(t, err)
+	written := &[]Schedule{}
+	InjectFactory(&Factory{
+		Dir:        func() config.DirPath { return config.DirPath{} },
+		Join:       func(elem ...string) string { return "" },
+		Stat:       func(string) (os.FileInfo, error) { return nil, nil },
+		IsNotExist: func(error) bool { return false },
+		ReadFile:   func(string) ([]byte, error) { return data, nil },
+		Unmarshal:  json.Unmarshal,
+		Marshal:    json.Marshal,
+		MarshalIndent: func(v any, prefix, indent string) ([]byte, error) {
+			b, err := json.Marshal(v)
+			if err == nil {
+				*written = nil
+				err = json.Unmarshal(b, written)
+			}
+			return b, err
+		},
+		WriteFile: func(string, []byte, os.FileMode) error { return nil },
+	})
+	t.Cleanup(func() { InjectFactory(nil) })
+	return written
+}
+
+// legacyAPI answers every request with a 204 and records the bucket path and
+// the credential of each deletion.
+type legacyAPI struct{ sent []string }
+
+func (a *legacyAPI) RoundTrip(req *http.Request) (*http.Response, error) {
+	a.sent = append(a.sent, req.Method+" "+req.URL.Path+" "+req.Header.Get("Authorization"))
+	return &http.Response{StatusCode: 204, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: req}, nil
+}
+
+func legacyFactory(api *legacyAPI, tok string) *cmdutil.Factory {
+	cfg := viper.New()
+	cfg.Set("storage_url", "https://storage.legacy.example")
+	cfg.Set("token", tok)
+	return &cmdutil.Factory{
+		HttpClient: &http.Client{Transport: api},
+		IOStreams:  &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
+		Config:     cfg,
+	}
+}
+
+// Legacy deletions written by released CLIs have no target. The first
+// account to see one binds it, even before it is due, so a token switched
+// later never runs it.
+func TestLegacyScheduleIsBoundToTheFirstAccountThatSeesIt(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	due := time.Now().Add(-25 * time.Hour)
+	written := fakeFile(t, []Schedule{
+		{Name: "due", Time: due, Kind: DELETE_BUCKET},
+		{Name: "fresh", Time: time.Now(), Kind: DELETE_BUCKET},
+	})
+	api := &legacyAPI{}
+	f := legacyFactory(api, "account-a")
+
+	ExecSchedules(f)
+
+	require.Len(t, api.sent, 1)
+	assert.Contains(t, api.sent[0], "/due")
+	assert.Contains(t, api.sent[0], "account-a")
+	require.Len(t, *written, 1)
+	assert.Equal(t, "fresh", (*written)[0].Name)
+	assert.Equal(t, apiversion.TokenHash("https://storage.legacy.example\x00account-a"), (*written)[0].Target,
+		"bound before it is due")
+}
+
+// A legacy deletion bound to another account is kept and never sent.
+func TestLegacyScheduleForAnotherAccountIsNotSent(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	other := apiversion.TokenHash("https://storage.legacy.example\x00account-a")
+	written := fakeFile(t, []Schedule{
+		{Name: "site", Time: time.Now().Add(-25 * time.Hour), Kind: DELETE_BUCKET, Target: other},
+	})
+	api := &legacyAPI{}
+
+	ExecSchedules(legacyFactory(api, "account-b"))
+
+	assert.Empty(t, api.sent)
+	require.Len(t, *written, 1)
+	assert.Equal(t, other, (*written)[0].Target)
+}
+
+func TestNewScheduleRecordsTheLegacyTarget(t *testing.T) {
+	written := fakeFile(t, nil)
+	f := legacyFactory(&legacyAPI{}, "account-a")
+
+	require.NoError(t, NewSchedule(&factoryShedule, f, "site", DELETE_BUCKET))
+
+	require.Len(t, *written, 1)
+	assert.Equal(t, apiversion.TokenHash("https://storage.legacy.example\x00account-a"), (*written)[0].Target)
 }

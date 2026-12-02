@@ -260,6 +260,12 @@ func StorageV6Target(f *cmdutil.Factory) string {
 	return apiversion.TokenHash(storageV6URL(f) + "\x00" + credential(f))
 }
 
+// LegacyStorageTarget is StorageV6Target for the v3/v4 storage API, which
+// the legacy scheduled deletions use.
+func LegacyStorageTarget(f *cmdutil.Factory) string {
+	return apiversion.TokenHash(f.Config.GetString("storage_url") + "\x00" + credential(f))
+}
+
 func WAFsV6(f *cmdutil.Factory) *apiWafsV6.Client {
 	return apiWafsV6.NewClient(httpClient(f), apiV6URL(f), credential(f))
 }

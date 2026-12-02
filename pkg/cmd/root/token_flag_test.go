@@ -146,3 +146,32 @@ func TestGlobalFlagReadTheSameWayRuns(t *testing.T) {
 		assert.Equal(t, "flag-token", f.Config.GetString("token"), "%v", args)
 	}
 }
+
+// The schedules run first with the account read at startup, then, when
+// --token names another one, with that one: each job only ever reaches the
+// account that scheduled it.
+func TestSchedulesRunPerAccountAroundTheTokenFlag(t *testing.T) {
+	for name, tc := range map[string]struct {
+		args []string
+		want []string
+	}{
+		"no --token":            {nil, []string{"stored-token"}},
+		"--token of another":    {[]string{"--token", "flag-token"}, []string{"stored-token", "flag-token"}},
+		"--token already saved": {[]string{"--token", "stored-token"}, []string{"stored-token"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := viper.New()
+			cfg.Set("token", "stored-token")
+			f := &cmdutil.Factory{Config: cfg, IOStreams: &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}}}
+			var ran []string
+			fact := &factoryRoot{
+				factory:           f,
+				doPreCommandCheck: func(*cobra.Command, *factoryRoot) error { return nil },
+				execSchedules:     func(sf *cmdutil.Factory) { ran = append(ran, sf.Config.GetString("token")) },
+			}
+
+			require.NoError(t, fact.persistentPreRunE(parseLikeCLI(t, fact, tc.args...), nil))
+			assert.Equal(t, tc.want, ran)
+		})
+	}
+}

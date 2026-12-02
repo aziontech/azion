@@ -82,15 +82,22 @@ func (fact *factoryRoot) persistentPreRunE(cmd *cobra.Command, _ []string) error
 		return err
 	}
 
+	// Scheduled jobs run first with the account read at startup, which is
+	// the one that scheduled the profile's jobs so far.
+	fact.execSchedules(fact.factory)
+
 	// The pre-command check validated --token and saved it, but the factory's
 	// Config still holds the credential read at startup, which every API
-	// client asks for. From here on this invocation uses the validated one,
-	// the scheduled jobs included.
+	// client asks for. From here on this invocation uses the validated one.
+	// Each job is bound to the account that scheduled it, so the second run
+	// only reaches the jobs of the --token account.
 	if cmd.Flags().Changed("token") {
+		startup := fact.factory.Config.GetString("token")
 		fact.factory.Config = overrideConfig(fact.factory.Config, map[string]string{"token": fact.tokenFlag})
+		if fact.tokenFlag != startup {
+			fact.execSchedules(fact.factory)
+		}
 	}
-
-	fact.execSchedules(fact.factory)
 	return nil
 }
 
