@@ -111,12 +111,14 @@ func (b *Bucket) RunE(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	logger.FInfo(out, "Deleting objects...\n")
+	// Progress is for people: with --format or --out the stream must hold
+	// the result alone, or scripts cannot parse it.
+	logger.FInfoFlags(out, "Deleting objects...\n", b.factory.Format, b.factory.Out)
 	n, err := b.Empty(ctx, b.Name)
 	if err != nil {
 		return fmt.Errorf(msg.ERROR_EMPTY_BUCKET, err)
 	}
-	logger.FInfo(out, fmt.Sprintf(msg.OUTPUT_DELETE_OBJECTS_COUNT, n, b.Name))
+	logger.FInfoFlags(out, fmt.Sprintf(msg.OUTPUT_DELETE_OBJECTS_COUNT, n, b.Name), b.factory.Format, b.factory.Out)
 
 	err = b.Delete(ctx, b.Name)
 	switch {

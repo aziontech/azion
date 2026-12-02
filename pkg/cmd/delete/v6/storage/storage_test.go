@@ -2,6 +2,7 @@ package storage
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -143,6 +144,32 @@ func TestDeleteBucketLookalikeRefusalDeletesNoObject(t *testing.T) {
 	assert.Empty(t, scheduled)
 	assert.Equal(t, 0, api.Count("GET", buckets+"/site/objects"), "no object may be listed or deleted")
 	assert.Equal(t, 1, api.Count("DELETE", buckets+"/site"))
+}
+
+// With --format json the output is the result alone: the progress lines
+// printed while the bucket is emptied would make it unparsable.
+func TestDeleteBucketForceJSONOutputIsParsable(t *testing.T) {
+	const objects = buckets + "/site/objects"
+	api := &v6test.API{}
+	api.On("DELETE", buckets+"/site", notEmpty())
+	api.On("GET", objects, v6test.JSON(map[string]any{"continuation_token": nil, "results": []any{
+		map[string]any{"key": "index.html"},
+	}}))
+	api.On("DELETE", objects+"/index.html", v6test.Status(200, v6test.Data(map[string]any{"object_key": "index.html"})))
+
+	f, out := factory(api)
+	f.Format = "json"
+	b := NewBucket(f)
+	var scheduled []string
+	b.Schedule = func(name string) error { scheduled = append(scheduled, name); return nil }
+	cmd := NewBucketCmd(b)
+	cmd.SetArgs([]string{"--name", "site", "--force"})
+
+	require.NoError(t, cmd.Execute(), api.Summary())
+	assert.Equal(t, []string{"site"}, scheduled)
+	var result map[string]any
+	require.NoError(t, json.Unmarshal(out.Bytes(), &result), "output: %q", out.String())
+	assert.NotContains(t, out.String(), "Deleting objects")
 }
 
 func TestDeleteObject(t *testing.T) {
