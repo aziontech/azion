@@ -87,7 +87,16 @@ func PrintTable(cmd *cobra.Command, list *ListCmd, f *cmdutil.Factory, opts *con
 		return output.Print(&listOut)
 	}
 
+	// Only the table is truncated: --format and --out export the whole name,
+	// which scripts reuse as a filter.
+	truncate := len(listOut.Flags.Format) == 0 && len(listOut.Flags.Out) == 0
+
 	for _, v := range resp.Results {
+		name := v.GetName()
+		if truncate {
+			name = utils.TruncateString(name)
+		}
+
 		var ln []string
 		if opts.Details {
 			lastModified := ""
@@ -96,7 +105,7 @@ func PrintTable(cmd *cobra.Command, list *ListCmd, f *cmdutil.Factory, opts *con
 			}
 			ln = []string{
 				fmt.Sprintf("%d", v.GetId()),
-				utils.TruncateString(v.GetName()),
+				name,
 				fmt.Sprintf("%v", v.GetDebug()),
 				v.GetVersionId(),
 				v.GetVersionState(),
@@ -106,7 +115,7 @@ func PrintTable(cmd *cobra.Command, list *ListCmd, f *cmdutil.Factory, opts *con
 		} else {
 			ln = []string{
 				fmt.Sprintf("%d", v.GetId()),
-				utils.TruncateString(v.GetName()),
+				name,
 			}
 		}
 

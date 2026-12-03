@@ -60,7 +60,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 					return utils.ErrorUnmarshalReader
 				}
 			} else {
-				err := createRequestFromFlags(fields, &request)
+				err := createRequestFromFlags(cmd, fields, &request)
 				if err != nil {
 					return err
 				}
@@ -91,7 +91,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 	return cmd
 }
 
-func createRequestFromFlags(fields *Fields, request *sdk.ApplicationRequest) error {
+func createRequestFromFlags(cmd *cobra.Command, fields *Fields, request *sdk.ApplicationRequest) error {
 
 	if utils.IsEmpty(fields.Name) {
 		answers, err := utils.AskInput("Enter the new Application's name")
@@ -109,7 +109,7 @@ func createRequestFromFlags(fields *Fields, request *sdk.ApplicationRequest) err
 
 	request.SetName(fields.Name)
 
-	if !utils.IsEmpty(fields.DebugRules) {
+	if cmd.Flags().Changed("debug-enabled") {
 		debugRules, err := strconv.ParseBool(fields.DebugRules)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.DebugRules+"> ", zap.Error(err))
@@ -122,7 +122,7 @@ func createRequestFromFlags(fields *Fields, request *sdk.ApplicationRequest) err
 	modules := sdk.ApplicationModulesRequest{}
 	modulesSet := false
 
-	if !utils.IsEmpty(fields.EdgeCacheEnabled) {
+	if cmd.Flags().Changed("cache") {
 		edgeCache, err := strconv.ParseBool(fields.EdgeCacheEnabled)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.EdgeCacheEnabled+"> ", zap.Error(err))
@@ -133,7 +133,7 @@ func createRequestFromFlags(fields *Fields, request *sdk.ApplicationRequest) err
 		modulesSet = true
 	}
 
-	if !utils.IsEmpty(fields.EdgeFunctionsEnabled) {
+	if cmd.Flags().Changed("function") {
 		edgeFunctions, err := strconv.ParseBool(fields.EdgeFunctionsEnabled)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.EdgeFunctionsEnabled+"> ", zap.Error(err))
@@ -144,7 +144,7 @@ func createRequestFromFlags(fields *Fields, request *sdk.ApplicationRequest) err
 		modulesSet = true
 	}
 
-	if !utils.IsEmpty(fields.ApplicationAcceleratorEnabled) {
+	if cmd.Flags().Changed("application-accelerator") {
 		applicationAcc, err := strconv.ParseBool(fields.ApplicationAcceleratorEnabled)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.ApplicationAcceleratorEnabled+"> ", zap.Error(err))
@@ -155,7 +155,7 @@ func createRequestFromFlags(fields *Fields, request *sdk.ApplicationRequest) err
 		modulesSet = true
 	}
 
-	if !utils.IsEmpty(fields.ImageProcessorEnabled) {
+	if cmd.Flags().Changed("image-processor") {
 		imageProcessor, err := strconv.ParseBool(fields.ImageProcessorEnabled)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.ImageProcessorEnabled+"> ", zap.Error(err))

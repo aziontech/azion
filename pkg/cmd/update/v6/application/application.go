@@ -124,7 +124,7 @@ func updateRequestFromFlags(cmd *cobra.Command, fields *Fields, request *sdk.Pat
 		request.SetName(fields.Name)
 	}
 
-	if !utils.IsEmpty(fields.DebugRules) {
+	if cmd.Flags().Changed("debug-enabled") {
 		debugRules, err := strconv.ParseBool(fields.DebugRules)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.DebugRules+"> ", zap.Error(err))
@@ -137,7 +137,7 @@ func updateRequestFromFlags(cmd *cobra.Command, fields *Fields, request *sdk.Pat
 	modules := sdk.PatchedApplicationModulesRequest{}
 	modulesSet := false
 
-	if !utils.IsEmpty(fields.EdgeCacheEnabled) {
+	if cmd.Flags().Changed("cache") {
 		edgeCache, err := strconv.ParseBool(fields.EdgeCacheEnabled)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.EdgeCacheEnabled+"> ", zap.Error(err))
@@ -148,7 +148,7 @@ func updateRequestFromFlags(cmd *cobra.Command, fields *Fields, request *sdk.Pat
 		modulesSet = true
 	}
 
-	if !utils.IsEmpty(fields.FunctionsEnabled) {
+	if cmd.Flags().Changed("functions") {
 		edgeFunctions, err := strconv.ParseBool(fields.FunctionsEnabled)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.FunctionsEnabled+"> ", zap.Error(err))
@@ -159,7 +159,7 @@ func updateRequestFromFlags(cmd *cobra.Command, fields *Fields, request *sdk.Pat
 		modulesSet = true
 	}
 
-	if !utils.IsEmpty(fields.ApplicationAcceleratorEnabled) {
+	if cmd.Flags().Changed("application-accelerator") {
 		applicationAcc, err := strconv.ParseBool(fields.ApplicationAcceleratorEnabled)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.ApplicationAcceleratorEnabled+"> ", zap.Error(err))
@@ -170,7 +170,7 @@ func updateRequestFromFlags(cmd *cobra.Command, fields *Fields, request *sdk.Pat
 		modulesSet = true
 	}
 
-	if !utils.IsEmpty(fields.ImageProcessorEnabled) {
+	if cmd.Flags().Changed("image-processor") {
 		imageProcessor, err := strconv.ParseBool(fields.ImageProcessorEnabled)
 		if err != nil {
 			logger.Debug("Error while parsing <"+fields.ImageProcessorEnabled+"> ", zap.Error(err))
@@ -191,8 +191,11 @@ func updateRequestFromFlags(cmd *cobra.Command, fields *Fields, request *sdk.Pat
 
 func returnAnyField(cmd *cobra.Command) bool {
 	anyFlagChanged := false
+	// Only the settings count: global flags such as --format are inherited
+	// into cmd.Flags() and must not let an empty PATCH through.
 	cmd.Flags().Visit(func(flag *pflag.Flag) {
-		if flag.Changed && flag.Name != "application-id" {
+		switch flag.Name {
+		case "name", "cache", "functions", "application-accelerator", "image-processor", "debug-enabled", "file":
 			anyFlagChanged = true
 		}
 	})

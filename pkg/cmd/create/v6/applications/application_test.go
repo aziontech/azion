@@ -85,6 +85,14 @@ func TestNewCmd(t *testing.T) {
 			err: utils.ErrorConvertingStringToBool,
 		},
 		{
+			name: "Error empty boolean is refused, not skipped",
+			args: []string{"--name", "lulu", "--cache", ""},
+			mock: func() *httpmock.Registry {
+				return &httpmock.Registry{}
+			},
+			err: utils.ErrorConvertingStringToBool,
+		},
+		{
 			name: "Error name in use",
 			args: []string{"--name", "lulu"},
 			mock: func() *httpmock.Registry {

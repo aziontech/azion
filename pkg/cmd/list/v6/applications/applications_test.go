@@ -105,3 +105,42 @@ func TestNewCmd(t *testing.T) {
 		})
 	}
 }
+
+func TestNameIsTruncatedOnlyInTheTable(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	const name = "an-application-name-longer-than-thirty-bytes"
+
+	tests := []struct {
+		name   string
+		format string
+		args   []string
+		want   string
+		absent string
+	}{
+		{name: "table", want: "an-application-name-longer-tha...", absent: name},
+		{name: "table with details", args: []string{"--details"}, want: "an-application-name-longer-tha...", absent: name},
+		{name: "json", format: "json", want: name, absent: "..."},
+		{name: "json with details", format: "json", args: []string{"--details"}, want: name, absent: "..."},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mock := &httpmock.Registry{}
+			mock.Register(
+				httpmock.REST("GET", "workspace/applications"),
+				httpmock.JSONFromFile("./fixtures/long_name.json"),
+			)
+
+			f, out, _ := testutils.NewFactory(mock)
+			f.Flags.Format = tt.format
+
+			cmd := NewCmd(f)
+			cmd.SetArgs(tt.args)
+
+			assert.NoError(t, cmd.Execute())
+			assert.Contains(t, out.String(), tt.want)
+			assert.NotContains(t, out.String(), tt.absent)
+		})
+	}
+}

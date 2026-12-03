@@ -13,6 +13,7 @@ import (
 	msg "github.com/aziontech/azion-cli/messages/update/application"
 	"github.com/aziontech/azion-cli/pkg/httpmock"
 	"github.com/aziontech/azion-cli/pkg/testutils"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -97,6 +98,18 @@ func TestUpdate(t *testing.T) {
 		require.ErrorIs(t, cmd.Execute(), utils.ErrorConvertingStringToBool)
 	})
 
+	t.Run("empty boolean is refused, not skipped", func(t *testing.T) {
+		mock := &httpmock.Registry{}
+
+		f, _, _ := testutils.NewFactory(mock)
+
+		cmd := NewCmd(f)
+
+		cmd.SetArgs([]string{"--application-id", "1337", "--name", "novo", "--functions", ""})
+
+		require.ErrorIs(t, cmd.Execute(), utils.ErrorConvertingStringToBool)
+	})
+
 	t.Run("update with file", func(t *testing.T) {
 		mock := &httpmock.Registry{}
 
@@ -130,5 +143,19 @@ func TestUpdate(t *testing.T) {
 		cmd.SetArgs([]string{"--application-id", "1337"})
 		err := cmd.Execute()
 		require.ErrorContains(t, err, msg.ErrorNoFieldInformed.Error(), nil)
+	})
+
+	t.Run("global flags are not a field to update", func(t *testing.T) {
+		mock := &httpmock.Registry{}
+
+		f, _, _ := testutils.NewFactory(mock)
+
+		// The root command's --format is inherited into the command's flags.
+		root := &cobra.Command{Use: "azion"}
+		root.PersistentFlags().String("format", "", "")
+		root.AddCommand(NewCmd(f))
+		root.SetArgs([]string{"application", "--application-id", "42", "--format", "json"})
+
+		require.ErrorIs(t, root.Execute(), msg.ErrorNoFieldInformed)
 	})
 }
