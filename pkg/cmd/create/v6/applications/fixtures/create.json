@@ -1,0 +1,7 @@
+{
+  "name": "lulu",
+  "modules": {
+    "functions": { "enabled": true }
+  },
+  "debug": false
+}
