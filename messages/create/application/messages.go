@@ -1,6 +1,6 @@
 package application
 
-// Used by both the v3 and the v4 command trees.
+// Used by the v3, v4 and v6 command trees.
 var (
 	ShortDescription = "Creates an Application"
 	LongDescription  = "Creates an Application without the need to manage infrastructure or security"
@@ -11,15 +11,26 @@ var (
 	FlagDebugRules   = "Allows you to check whether rules created using Rules Engine for Application have been successfully executed in your application"
 )
 
-// Used only by the v4 command tree.
+// Used by the v4 and v6 command trees.
 var (
 	// [ edge_applications ]
 	Usage                       = "application"
-	FlagActive                  = "Whether the Application is active or not"
 	FlagApplicationAcceleration = "Whether the Application has Application Acceleration active or not"
 	FlagCaching                 = "Whether the Application has Caching active or not"
 	FlagEdgeFunctions           = "Whether the Application has Functions active or not"
 	FlagImageOptimization       = "Whether the Application has Image Optimization active or not"
+)
+
+// Used only by the v4 command tree: v6 Applications have no active setting.
+var (
+	FlagActive = "Whether the Application is active or not"
+)
+
+// Used only by the v6 command tree.
+var (
+	// OutputVersion follows OutputSuccess when the API returns the version
+	// the change was written to.
+	OutputVersion = " (version %s, %s)"
 )
 
 // Used only by the v3 command tree (bug-fix-only; see doc/plan.md).

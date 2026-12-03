@@ -122,15 +122,15 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 		t.Errorf("v6 root:\n got  %v\n want %v", got, want)
 	}
 
-	// The CRUD verbs offer storage, the only resource with a v6
-	// implementation, and profile where it exists; nothing that calls the v3
-	// or v4 API.
+	// The CRUD verbs offer the resources with a v6 implementation
+	// (application and storage), and profile where it exists; nothing that
+	// calls the v3 or v4 API.
 	wantSubs := map[string]string{
-		"create":   "profile,storage",
-		"delete":   "profile,storage",
-		"describe": "storage",
-		"list":     "storage",
-		"update":   "storage",
+		"create":   "application,profile,storage",
+		"delete":   "application,profile,storage",
+		"describe": "application,storage",
+		"list":     "application,storage",
+		"update":   "application,storage",
 	}
 	for verb, want := range wantSubs {
 		var subs []string

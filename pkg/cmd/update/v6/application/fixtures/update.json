@@ -1,0 +1,6 @@
+{
+  "name": "vaivaivai",
+  "modules": {
+    "image_processor": { "enabled": true }
+  }
+}

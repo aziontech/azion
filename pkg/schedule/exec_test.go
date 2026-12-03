@@ -245,3 +245,87 @@ func TestNewScheduleRecordsTheLegacyTarget(t *testing.T) {
 	require.Len(t, *written, 1)
 	assert.Equal(t, apiversion.TokenHash("https://storage.legacy.example\x00account-a"), (*written)[0].Target)
 }
+
+// A due job the API refuses waits another 24 hours from that attempt: it is
+// not sent again by the next command, and it runs again once that day passes.
+func TestFailedScheduleWaitsADayBeforeTheNextAttempt(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	cfg := viper.New()
+	cfg.Set("storage_v6_url", v6test.URL)
+	cfg.Set("token", "this-token")
+	here := apiversion.TokenHash(v6test.URL + "\x00" + "this-token")
+	due := time.Now().Add(-25 * time.Hour)
+
+	api := &v6test.API{}
+	notEmpty := v6test.Status(400, map[string]any{
+		"errors": []map[string]any{{"code": "17006", "detail": "Unable to delete a non-empty bucket."}},
+	})
+	api.On("DELETE", "/workspace/storage/buckets/still-full", notEmpty)
+	api.On("DELETE", "/workspace/storage/buckets/retried-today", notEmpty)
+	api.On("DELETE", "/workspace/storage/buckets/retried-yesterday", v6test.Status(204))
+	f := &cmdutil.Factory{
+		HttpClient: api.Client(),
+		IOStreams:  &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
+		Config:     cfg,
+	}
+
+	before := time.Now()
+	written := fakeFile(t, []Schedule{
+		{Name: "still-full", Time: due, Kind: DELETE_BUCKET_V6, Target: here},
+		{Name: "retried-today", Time: due, Kind: DELETE_BUCKET_V6, Target: here, Attempted: time.Now().Add(-time.Hour)},
+		{Name: "retried-yesterday", Time: due, Kind: DELETE_BUCKET_V6, Target: here, Attempted: due},
+	})
+	ExecSchedules(f)
+
+	assert.Equal(t, 1, api.Count("DELETE", "/workspace/storage/buckets/still-full"))
+	assert.Equal(t, 0, api.Count("DELETE", "/workspace/storage/buckets/retried-today"), "a job that failed less than 24 hours ago must not run")
+	assert.Equal(t, 1, api.Count("DELETE", "/workspace/storage/buckets/retried-yesterday"))
+	require.Len(t, *written, 2)
+	for _, s := range *written {
+		switch s.Name {
+		case "still-full":
+			assert.False(t, s.Attempted.Before(before), "a failed attempt is recorded")
+			assert.False(t, s.due())
+		case "retried-today":
+			assert.True(t, s.Attempted.Before(before), "a job that did not run keeps its last attempt")
+		default:
+			t.Errorf("unexpected job %q kept", s.Name)
+		}
+	}
+
+	// The next command, right after: the refused job is not sent again.
+	written = fakeFile(t, *written)
+	ExecSchedules(f)
+	assert.Equal(t, 1, api.Count("DELETE", "/workspace/storage/buckets/still-full"))
+	assert.Len(t, *written, 2)
+}
+
+// Scheduling a bucket that already has a job replaces it, so the deletion is
+// tried once, 24 hours after the latest request.
+func TestNewScheduleReplacesTheSameJob(t *testing.T) {
+	cfg := viper.New()
+	cfg.Set("storage_v6_url", "https://storage.example")
+	cfg.Set("token", "secret-token")
+	f := &cmdutil.Factory{Config: cfg, IOStreams: &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}}}
+	here := apiversion.TokenHash("https://storage.example\x00secret-token")
+	old := time.Now().Add(-30 * time.Hour)
+
+	written := fakeFile(t, []Schedule{
+		{Name: "site", Time: old, Kind: DELETE_BUCKET_V6, Target: here, Attempted: old},
+		{Name: "site", Time: old, Kind: DELETE_BUCKET_V6, Target: "another-account"},
+		{Name: "other", Time: old, Kind: DELETE_BUCKET_V6, Target: here},
+	})
+	require.NoError(t, NewSchedule(&factoryShedule, f, "site", DELETE_BUCKET_V6))
+
+	require.Len(t, *written, 3)
+	var mine []Schedule
+	for _, s := range *written {
+		if s.Name == "site" && s.Target == here {
+			mine = append(mine, s)
+		}
+	}
+	require.Len(t, mine, 1)
+	assert.True(t, mine[0].Time.After(old))
+	assert.True(t, mine[0].Attempted.IsZero())
+}

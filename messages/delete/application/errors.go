@@ -2,7 +2,7 @@ package application
 
 import "errors"
 
-// Used by both the v3 and the v4 command trees.
+// Used by the v3, v4 and v6 command trees.
 var (
 	ErrorMissingAzionJson         = errors.New("Azion.json file is missing. Please initialize and deploy your project before using cascade delete")
 	ErrorMissingApplicationIdJson = errors.New("Application ID is missing from azion.json. Please initialize and deploy your project before using cascade delete")

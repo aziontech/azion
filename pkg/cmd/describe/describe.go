@@ -37,6 +37,7 @@ import (
 	v4WafExceptions "github.com/aziontech/azion-cli/pkg/cmd/describe/v4/waf_exceptions"
 	v4WorkloadDeployment "github.com/aziontech/azion-cli/pkg/cmd/describe/v4/workload_deployment"
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/describe/v4/workloads"
+	v6Applications "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/applications"
 	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/storage"
 	variables "github.com/aziontech/azion-cli/pkg/cmd/describe/variables"
 	"github.com/aziontech/azion-cli/pkg/cmdregistry"
@@ -84,6 +85,7 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V4Only(v4Function.NewCmd),
 	cmdregistry.V3V4(variables.NewCmd),
 	cmdregistry.V4Only(v4Storage.NewCmd),
+	cmdregistry.V6Only(v6Applications.NewCmd),
 	cmdregistry.V6Only(v6Storage.NewCmd),
 	cmdregistry.V3V4(personalToken.NewCmd),
 	cmdregistry.V4Only(v4Connector.NewCmd),
@@ -114,6 +116,7 @@ var children = []cmdregistry.Entry{
 var examples = map[apiversion.Version]string{
 	apiversion.V6: `
 		$ azion describe --help
+		$ azion describe application -h
 		$ azion describe storage bucket -h
 		$ azion describe storage object -h
 		`,

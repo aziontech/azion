@@ -61,6 +61,20 @@ type Schedule struct {
 	// endpoint (--token, AZIONCLI_TOKEN, AZIONCLI_STORAGE_URL), and the retry
 	// must not reach a same-named bucket there.
 	Target string `json:"target,omitempty"`
+	// Attempted is when the job last ran and failed. A due job that fails
+	// waits another 24 hours from then: ExecSchedules runs before every
+	// command, and retrying at each one sent every refused deletion again,
+	// one request after another, before the command itself could start.
+	Attempted time.Time `json:"attempted,omitzero"`
+}
+
+// due says whether a job may run now: 24 hours after it was scheduled, and
+// 24 hours after its last failed attempt, if any.
+func (s Schedule) due() bool {
+	if !CheckIf24HoursPassed(s.Time) {
+		return false
+	}
+	return s.Attempted.IsZero() || CheckIf24HoursPassed(s.Attempted)
 }
 
 func NewSchedule(fact *Factory, cmdFactory *cmdutil.Factory, name string, kind string) error {
@@ -69,6 +83,7 @@ func NewSchedule(fact *Factory, cmdFactory *cmdutil.Factory, name string, kind s
 	factory.Schedule.Time = time.Now()
 	factory.Schedule.Kind = kind
 	factory.Schedule.Target = ""
+	factory.Schedule.Attempted = time.Time{}
 	if target := targets[kind]; target != nil && cmdFactory != nil {
 		factory.Schedule.Target = target(cmdFactory)
 	}
@@ -84,7 +99,16 @@ func NewSchedule(fact *Factory, cmdFactory *cmdutil.Factory, name string, kind s
 		return err
 	}
 
-	schedules = append(schedules, factory.Schedule)
+	// Scheduling the same deletion again replaces the job, so it runs once,
+	// 24 hours after the latest request, rather than once per request.
+	kept := schedules[:0]
+	for _, s := range schedules {
+		if s.Kind == factory.Schedule.Kind && s.Name == factory.Schedule.Name && s.Target == factory.Schedule.Target {
+			continue
+		}
+		kept = append(kept, s)
+	}
+	schedules = append(kept, factory.Schedule)
 
 	err = factory.createFileScheduleForProfile(schedules, activeProfile)
 	if err != nil {
@@ -160,7 +184,7 @@ func ExecSchedules(factory *cmdutil.Factory) {
 		// A schedule that is not due yet is kept for a later run. Dropping it
 		// here, as this loop once did, lost every deletion scheduled less than
 		// 24 hours before the next command, which is every one of them.
-		if !CheckIf24HoursPassed(s.Time) {
+		if !s.due() {
 			scheds = append(scheds, s)
 			continue
 		}
@@ -191,6 +215,7 @@ func ExecSchedules(factory *cmdutil.Factory) {
 		}
 		if err := trigger(factory, s.Name); err != nil {
 			logger.Debug("Event execution error", zap.Error(err))
+			s.Attempted = time.Now()
 			scheds = append(scheds, s)
 		}
 	}
