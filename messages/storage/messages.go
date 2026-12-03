@@ -79,3 +79,30 @@ const (
 	EXAMPLE_DESCRIBE_OBJECT = "$ azion describe storage object --help\n$ azion describe storage object --bucket-name 'mybucket' --object-key 'test.json'\n$ azion describe storage object --bucket-name 'mybucket' --object-key 'test.json' --format json\n$ azion describe storage object --bucket-name 'mybucket' --object-key 'test.json' --out './tmp/test.json'"
 	EXAMPLE_DELETE_OBJECTS  = "$ azion delete storage object --bucket-name 'bucket-name' --object-key 'path/index.html'\n$ azion delete storage object --help"
 )
+
+// Used only by the v6 command tree. The v6 commands keep the v4 command
+// shape, so they share the strings above and add only what is new to them.
+const (
+	SHORT_DESCRIPTION_DESCRIBE_BUCKET = "Returns a bucket in Storage"
+	LONG_DESCRIPTION_DESCRIBE_BUCKET  = "Displays the configuration of a bucket in Storage"
+	SHORT_DESCRIPTION_DESCRIBE_OBJECT = "Returns the content of an object in Storage"
+	LONG_DESCRIPTION_DESCRIBE_OBJECT  = "Downloads an object from a bucket in Storage and prints or saves its content"
+	SHORT_DESCRIPTION_UPDATE_BUCKET   = "Updates a bucket in Storage"
+	LONG_DESCRIPTION_UPDATE_BUCKET    = "Allows users to change the workloads access of a bucket in Storage"
+	SHORT_DESCRIPTION_UPDATE_OBJECT   = "Updates an object in Storage"
+	LONG_DESCRIPTION_UPDATE_OBJECT    = "Allows users to replace the content of an object in Storage"
+	FLAG_HELP_DESCRIBE_BUCKET         = "Displays more information about the describe storage bucket command"
+	FLAG_HELP_DESCRIBE_OBJECT         = "Displays more information about the describe storage object command"
+	FLAG_HELP_UPDATE_BUCKET           = "Displays more information about the update storage bucket command"
+	FLAG_HELP_UPDATE_OBJECT           = "Displays more information about the update storage object command"
+	FLAG_HELP_DELETE_OBJECT           = "Displays more information about the delete storage object command"
+	FLAG_PREFIX_LIST_OBJECT           = "Lists only the objects whose key starts with this prefix"
+	FLAG_FIRST_LEVEL_LIST_OBJECT      = "Lists only the first level under the prefix, instead of the whole tree"
+	ASK_NAME_DESCRIBE_BUCKET          = "Enter the name of the Bucket you wish to describe: "
+	OUTPUT_DELETE_OBJECTS_COUNT       = "%d object(s) deleted from bucket %s\n"
+	OUTPUT_DELETE_BUCKET_SCHEDULED    = "Bucket %s still counts objects deleted in the last 24 hours, so its deletion was scheduled. The CLI retries it on the first command you run after 24 hours.\n"
+	EXAMPLE_DESCRIBE_V6               = "$ azion describe storage bucket --name 'mybucket'\n$ azion describe storage object --bucket-name 'mybucket' --object-key 'test.json'\n$ azion describe storage --help"
+	EXAMPLE_DESCRIBE_BUCKET           = "$ azion describe storage bucket --name 'mybucket'\n$ azion describe storage bucket --name 'mybucket' --format json"
+	EXAMPLE_LIST_OBJECT_V6            = "$ azion list storage object --bucket-name 'mybucket'\n$ azion list storage object --bucket-name 'mybucket' --prefix 'assets/' --first-level\n$ azion list storage object --bucket-name 'mybucket' --page-size 3 --details\n$ azion list storage object --bucket-name 'mybucket' --next-page"
+	EXAMPLE_DELETE_BUCKET_V6          = "$ azion delete storage bucket --name 'bucket-name'\n$ azion delete storage bucket --name 'bucket-name' --force\n$ azion delete storage bucket --help"
+)

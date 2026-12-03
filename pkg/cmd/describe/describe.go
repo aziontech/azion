@@ -37,6 +37,7 @@ import (
 	v4WafExceptions "github.com/aziontech/azion-cli/pkg/cmd/describe/v4/waf_exceptions"
 	v4WorkloadDeployment "github.com/aziontech/azion-cli/pkg/cmd/describe/v4/workload_deployment"
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/describe/v4/workloads"
+	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/storage"
 	variables "github.com/aziontech/azion-cli/pkg/cmd/describe/variables"
 	"github.com/aziontech/azion-cli/pkg/cmdregistry"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
@@ -74,16 +75,17 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V4Only(v4RulesEngine.NewCmd),
 	cmdregistry.V4Only(v4Workloads.NewCmd),
 	cmdregistry.V4Only(v4WorkloadDeployment.NewCmd),
-	cmdregistry.Any(origin.NewCmd),
+	cmdregistry.V3V4(origin.NewCmd),
 	cmdregistry.V4Only(v4CacheSetting.NewCmd),
 	cmdregistry.V4Only(v4DeviceGroups.NewCmd),
 	cmdregistry.V4Only(v4DnsZone.NewCmd),
 	cmdregistry.V4Only(v4DnsRecord.NewCmd),
 	cmdregistry.V4Only(v4Dnssec.NewCmd),
 	cmdregistry.V4Only(v4Function.NewCmd),
-	cmdregistry.Any(variables.NewCmd),
+	cmdregistry.V3V4(variables.NewCmd),
 	cmdregistry.V4Only(v4Storage.NewCmd),
-	cmdregistry.Any(personalToken.NewCmd),
+	cmdregistry.V6Only(v6Storage.NewCmd),
+	cmdregistry.V3V4(personalToken.NewCmd),
 	cmdregistry.V4Only(v4Connector.NewCmd),
 	cmdregistry.V4Only(v4CustomPages.NewCmd),
 	cmdregistry.V4Only(v4DataStream.NewCmd),
@@ -110,6 +112,11 @@ var children = []cmdregistry.Entry{
 // hand-picked highlight rather than the full child list, and it differs per
 // generation because the resources do, so it is data here like the children.
 var examples = map[apiversion.Version]string{
+	apiversion.V6: `
+		$ azion describe --help
+		$ azion describe storage bucket -h
+		$ azion describe storage object -h
+		`,
 	apiversion.V4: `
 		$ azion describe --help
 		$ azion describe application -h

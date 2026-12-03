@@ -9,6 +9,7 @@ import (
 	"github.com/MakeNowJust/heredoc"
 	msg "github.com/aziontech/azion-cli/messages/root"
 	"github.com/aziontech/azion-cli/pkg/cmdregistry"
+	"github.com/aziontech/azion-cli/pkg/config"
 	"github.com/aziontech/azion-cli/pkg/metric"
 	"github.com/aziontech/azion-cli/pkg/output"
 	"github.com/aziontech/azion-cli/pkg/schedule"
@@ -38,7 +39,12 @@ type factoryRoot struct {
 type flags struct {
 	tokenFlag  string
 	configFlag string
-	timeout    int
+	// preParsed is what preParseGlobalFlags read for --token and --config,
+	// which the command tree and the account were chosen from.
+	preParsed globalFlagValues
+	timeout   int
+	// configErr is why the folder given by --config could not be read.
+	configErr error
 }
 
 type globals struct {
@@ -59,12 +65,60 @@ func (fact *factoryRoot) persistentPreRunE(cmd *cobra.Command, _ []string) error
 		return msg.ErrorPrefix
 	}
 
+	// --token and --config were acted on before Cobra parsed them; if Cobra
+	// read them otherwise, the invocation is not run with values nothing
+	// validated.
+	if err := fact.checkPreParsed(cmd); err != nil {
+		return err
+	}
+
+	// --config is read before Cobra parses the flags; a failure there left
+	// this invocation without a credential rather than with the default one.
+	if fact.configErr != nil {
+		return fact.configErr
+	}
+
 	if err := fact.doPreCommandCheck(cmd, fact); err != nil {
 		return err
 	}
 
+	// Scheduled jobs run first with the account read at startup, which is
+	// the one that scheduled the profile's jobs so far.
 	fact.execSchedules(fact.factory)
+
+	// The pre-command check validated --token and saved it, but the factory's
+	// Config still holds the credential read at startup, which every API
+	// client asks for. From here on this invocation uses the validated one.
+	// Each job is bound to the account that scheduled it, so the second run
+	// only reaches the jobs of the --token account.
+	if cmd.Flags().Changed("token") {
+		startup := fact.factory.Config.GetString("token")
+		fact.factory.Config = overrideConfig(fact.factory.Config, map[string]string{"token": fact.tokenFlag})
+		if fact.tokenFlag != startup {
+			fact.execSchedules(fact.factory)
+		}
+	}
 	return nil
+}
+
+// configOverride answers the keys it holds and leaves every other key to the
+// Config it wraps. It is how a value decided after startup (--token,
+// --config) reaches the API clients, which only ever ask the factory's
+// Config.
+type configOverride struct {
+	config.Config
+	values map[string]string
+}
+
+func overrideConfig(c config.Config, values map[string]string) config.Config {
+	return configOverride{Config: c, values: values}
+}
+
+func (c configOverride) GetString(key string) string {
+	if v, ok := c.values[key]; ok {
+		return v
+	}
+	return c.Config.GetString(key)
 }
 
 func (fact *factoryRoot) runE(cmd *cobra.Command, _ []string) error {

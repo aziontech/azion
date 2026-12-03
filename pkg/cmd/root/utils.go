@@ -2,7 +2,10 @@ package root
 
 import (
 	"errors"
+	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -23,6 +26,11 @@ import (
 // the credential that produced it, so a new login, a profile switch or a
 // different token re-resolves instead of trusting a stale answer.
 func (fact *factoryRoot) resolveAPIVersion() apiversion.Version {
+	// The --config folder could not be used and the invocation will stop:
+	// nothing is read from or cached in a profile on its behalf.
+	if fact.configErr != nil {
+		return apiversion.Select(apiversion.AccountInfo{})
+	}
 	tok := fact.effectiveToken()
 
 	// With no credential there is nothing to ask about; this is the logged-out
@@ -183,23 +191,146 @@ func (fact *factoryRoot) preParseGlobalFlags(args []string) {
 	if err := flags.Parse(args); err != nil {
 		logger.Debug("Could not pre-parse global flags; falling back to stored configuration", zap.Error(err))
 	}
+	fact.preParsed = globalFlagValues{token: fact.tokenFlag, config: fact.configFlag}
+}
+
+// globalFlagValues are the values of --token and --config, empty when unset.
+type globalFlagValues struct {
+	token, config string
+}
+
+// checkPreParsed compares what preParseGlobalFlags read with what Cobra read.
+// The early pass knows only the global flags, so a flag-shaped argument that
+// is really another flag's value (`--object-key --token=x`) is a global flag
+// to it and a value to Cobra. Cobra leaves the variable as the early pass set
+// it, so the flag's Changed state tells which reading was Cobra's.
+func (fact *factoryRoot) checkPreParsed(cmd *cobra.Command) error {
+	for _, f := range []struct{ name, pre string }{
+		{"token", fact.preParsed.token},
+		{"config", fact.preParsed.config},
+	} {
+		parsed := ""
+		if flag := cmd.Flags().Lookup(f.name); flag != nil && flag.Changed {
+			parsed = flag.Value.String()
+		}
+		if parsed != f.pre {
+			return fmt.Errorf(msg.ErrorAmbiguousGlobalFlag, f.name)
+		}
+	}
+	return nil
 }
 
 // applyConfigFlag points the CLI at the configuration folder given by --config
-// before any profile is read.
+// before any profile is read, and makes the invocation use that folder's
+// account.
 //
 // Cobra applies this flag in doPreCommandCheck, which runs after the tree is
-// built, so version resolution would otherwise read the cached version and the
-// stored credential from the default profile even when the user asked for
-// another one. Errors are ignored here on purpose: the same call runs again in
-// doPreCommandCheck, which is where a bad path is reported to the user.
+// built, so version resolution would otherwise read the cached version from
+// the default folder. Moving the folder is not enough either: main read the
+// active profile and its token from the default folder at startup, and the
+// factory's Config keeps answering with them, so the API clients would act on
+// the default account. Both are read again here, from the new folder.
+//
+// A non-empty AZIONCLI_TOKEN keeps its precedence, and a non-empty
+// AZIONCLI_ACTIVE_PROFILE picks which of the folder's profiles is used, its
+// token included. --token still wins over the token read here.
+// When the folder cannot be read, the token is blanked rather than left to
+// the default account, and persistentPreRunE reports the error before any
+// command runs.
 func (fact *factoryRoot) applyConfigFlag() {
 	if fact.configFlag == "" || strings.HasPrefix(fact.configFlag, PREFIX_FLAG) {
 		return
 	}
-	if err := config.SetPath(fact.configFlag); err != nil {
-		logger.Debug("Could not apply --config before resolving the API version", zap.Error(err))
+
+	// AZIONCLI_ACTIVE_PROFILE picks the folder's profile; otherwise its
+	// profiles.json does. Either way the token is that same profile's. Viper
+	// treats an empty variable as unset, and so does this.
+	var selected string
+	if os.Getenv("AZIONCLI_ACTIVE_PROFILE") != "" {
+		selected = fact.factory.GetActiveProfile()
 	}
+	profile, tok, err := readConfigFolder(fact.configFlag, selected)
+	if err != nil {
+		logger.Debug("Could not read the --config folder", zap.Error(err))
+		fact.configErr = err
+		profile, tok = "default", ""
+	}
+
+	values := map[string]string{"active_profile": profile}
+	if err != nil || os.Getenv("AZIONCLI_TOKEN") == "" {
+		values["token"] = tok
+	}
+	fact.factory.Config = overrideConfig(fact.factory.Config, values)
+}
+
+// readConfigFolder points the CLI at the folder of the --config file and
+// returns the profile to use and that profile's token. The profile is the
+// given one when not empty, else the folder's active profile, "default" when
+// it has none saved.
+func readConfigFolder(path, profile string) (string, string, error) {
+	if err := config.SetPath(path); err != nil {
+		return "", "", err
+	}
+	if profile == "" {
+		profiles, _, err := token.ReadProfiles()
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+		case err != nil:
+			return "", "", err
+		default:
+			profile = profiles.Name
+		}
+	}
+	if profile == "" {
+		profile = "default"
+	}
+	// The name can come from the folder's profiles.json, which can be
+	// someone else's checkout: it must name a folder inside it, never a path that
+	// reaches another profile's credentials or creates files elsewhere.
+	if !validProfileName(profile) {
+		return "", "", fmt.Errorf(msg.ErrorInvalidProfileName, profile)
+	}
+	if err := checkProfilePath(profile); err != nil {
+		return "", "", err
+	}
+	settings, err := token.ReadSettings(profile)
+	if err != nil {
+		return "", "", err
+	}
+	return profile, settings.Token, nil
+}
+
+// checkProfilePath makes sure the profile's folder and settings file, where
+// they exist, are a real folder and a regular file in the --config folder.
+// ReadSettings follows links, so a link there could read another account's
+// credentials or write the version cache elsewhere.
+func checkProfilePath(profile string) error {
+	dir := config.Dir()
+	profileDir := filepath.Join(dir.Dir, profile)
+	for _, c := range []struct {
+		path string
+		ok   func(os.FileMode) bool
+	}{
+		{profileDir, os.FileMode.IsDir},
+		{filepath.Join(profileDir, dir.Settings), os.FileMode.IsRegular},
+	} {
+		info, err := os.Lstat(c.path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !c.ok(info.Mode()) {
+			return fmt.Errorf(msg.ErrorUnsafeProfilePath, c.path)
+		}
+	}
+	return nil
+}
+
+// validProfileName reports whether name is a single path component.
+func validProfileName(name string) bool {
+	return filepath.IsLocal(name) && name != "." && filepath.Base(name) == name
 }
 
 // effectiveToken reports the credential this invocation authenticates with.

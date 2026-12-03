@@ -56,6 +56,11 @@ type Schedule struct {
 	Name string    `json:"name"`
 	Time time.Time `json:"time"` // schedule creation time
 	Kind string    `json:"kind"`
+	// Target binds a job to the storage endpoint and credential that
+	// scheduled it, as a hash. A later command may run with another token or
+	// endpoint (--token, AZIONCLI_TOKEN, AZIONCLI_STORAGE_URL), and the retry
+	// must not reach a same-named bucket there.
+	Target string `json:"target,omitempty"`
 }
 
 func NewSchedule(fact *Factory, cmdFactory *cmdutil.Factory, name string, kind string) error {
@@ -63,6 +68,10 @@ func NewSchedule(fact *Factory, cmdFactory *cmdutil.Factory, name string, kind s
 	factory.Schedule.Name = name
 	factory.Schedule.Time = time.Now()
 	factory.Schedule.Kind = kind
+	factory.Schedule.Target = ""
+	if target := targets[kind]; target != nil && cmdFactory != nil {
+		factory.Schedule.Target = target(cmdFactory)
+	}
 
 	var activeProfile string
 	if cmdFactory != nil {
@@ -143,13 +152,46 @@ func ExecSchedules(factory *cmdutil.Factory) {
 
 	scheds := []Schedule{}
 	for _, s := range schedules {
-		if CheckIf24HoursPassed(s.Time) {
-			if s.Kind == DELETE_BUCKET {
-				if err := TriggerDeleteBucket(factory, s.Name); err != nil {
-					logger.Debug("Event execution error", zap.Error(err))
-					scheds = append(scheds, s)
-				}
+		var here string
+		if target := targets[s.Kind]; target != nil {
+			here = target(factory)
+		}
+
+		// A schedule that is not due yet is kept for a later run. Dropping it
+		// here, as this loop once did, lost every deletion scheduled less than
+		// 24 hours before the next command, which is every one of them.
+		if !CheckIf24HoursPassed(s.Time) {
+			scheds = append(scheds, s)
+			continue
+		}
+		if targets[s.Kind] != nil {
+			switch s.Target {
+			case "":
+				// Nothing records the account and endpoint that scheduled it
+				// (released CLIs wrote legacy entries this way), so it is
+				// never run. Guessing one, such as the account of the first
+				// run that sees it, could delete a same-named bucket where
+				// nothing was scheduled. The base CLI dropped such entries
+				// on the next command anyway.
+				logger.Debug("Dropping a schedule without a target", zap.String("name", s.Name))
+				continue
+			case here:
+			default:
+				// Scheduled against another endpoint or credential: kept for
+				// a run that has those again, never sent here.
+				logger.Debug("Skipping a schedule for another target", zap.String("name", s.Name))
+				scheds = append(scheds, s)
+				continue
 			}
+		}
+		trigger := triggers[s.Kind]
+		if trigger == nil {
+			logger.Debug("Unknown schedule kind, dropping it", zap.String("kind", s.Kind))
+			continue
+		}
+		if err := trigger(factory, s.Name); err != nil {
+			logger.Debug("Event execution error", zap.Error(err))
+			scheds = append(scheds, s)
 		}
 	}
 

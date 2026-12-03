@@ -246,7 +246,24 @@ func NetworkListsV6(f *cmdutil.Factory) *apiNetworkListsV6.Client {
 // StorageV6 serves the v6 deploy's bucket and credentials. It always talks to
 // the v6 storage API, whatever the factory's APIVersion.
 func StorageV6(f *cmdutil.Factory) *apiStorageV6.Client {
-	return apiStorageV6.NewClient(httpClient(f), f.Config.GetString("storage_v6_url"), credential(f))
+	return apiStorageV6.NewClient(httpClient(f), storageV6URL(f), credential(f))
+}
+
+func storageV6URL(f *cmdutil.Factory) string { return f.Config.GetString("storage_v6_url") }
+
+// StorageV6Target identifies the account and endpoint StorageV6 talks to, as
+// a hash of the URL and the credential: the token itself never leaves it.
+// State kept on disk between commands (scheduled deletions, list cursors)
+// carries it, so that a later command run with another AZIONCLI_TOKEN or
+// AZIONCLI_STORAGE_V6_URL in the same profile never acts on it.
+func StorageV6Target(f *cmdutil.Factory) string {
+	return apiversion.TokenHash(storageV6URL(f) + "\x00" + credential(f))
+}
+
+// LegacyStorageTarget is StorageV6Target for the v3/v4 storage API, which
+// the legacy scheduled deletions use.
+func LegacyStorageTarget(f *cmdutil.Factory) string {
+	return apiversion.TokenHash(f.Config.GetString("storage_url") + "\x00" + credential(f))
 }
 
 func WAFsV6(f *cmdutil.Factory) *apiWafsV6.Client {

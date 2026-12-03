@@ -81,6 +81,11 @@ func shouldPrint() bool {
 }
 
 // FInfo I need to check if the debug is false because the error comes in the debug also as true
+// ShouldPrint reports whether informational output is printed, which
+// --silent turns off. It is for output written without FInfo, such as content
+// streamed to the terminal.
+func ShouldPrint() bool { return shouldPrint() }
+
 func FInfo(w io.Writer, message string) {
 	if shouldPrint() {
 		fmt.Fprintf(w, "%s", message) // nolint:all
