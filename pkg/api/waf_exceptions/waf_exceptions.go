@@ -58,7 +58,7 @@ func (c *Client) Get(ctx context.Context, wafID, exceptionID int64) (sdk.WAFRule
 
 func (c *Client) Delete(ctx context.Context, wafID, exceptionID int64) error {
 	logger.Debug("Delete WAF Exception")
-	req := c.apiClient.WAFsExceptionsAPI.DeleteWafException(ctx, wafID, exceptionID)
+	req := c.apiClient.WAFsExceptionsAPI.DeleteWafException(ctx, exceptionID, wafID)
 	_, httpResp, err := req.Execute()
 
 	if err != nil {
@@ -98,7 +98,7 @@ func (c *Client) Create(ctx context.Context, wafID int64, req sdk.WAFRuleRequest
 
 func (c *Client) Update(ctx context.Context, wafID, exceptionID int64, req sdk.PatchedWAFRuleRequest) (sdk.WAFRule, error) {
 	logger.Debug("Update WAF Exception")
-	request := c.apiClient.WAFsExceptionsAPI.PartialUpdateWafException(ctx, wafID, exceptionID).PatchedWAFRuleRequest(req)
+	request := c.apiClient.WAFsExceptionsAPI.PartialUpdateWafException(ctx, exceptionID, wafID).PatchedWAFRuleRequest(req)
 	resp, httpResp, err := request.Execute()
 
 	if err != nil {

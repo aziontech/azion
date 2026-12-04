@@ -12,6 +12,7 @@ import (
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/pkg/output"
 
+	api "github.com/aziontech/azion-cli/pkg/api/waf_exceptions"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/registry"
 	"github.com/aziontech/azion-cli/utils"
@@ -40,8 +41,8 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
-		$ azion create waf-exceptions --name "My Exception" --waf-id 1234
-		$ azion create waf-exceptions --name "My Exception" --waf-id 1234 --rule-id 1000
+		$ azion create waf-exceptions --name "My Exception" --waf-id 1234 --conditions '[{"match":"any_url"}]'
+		$ azion create waf-exceptions --name "My Exception" --waf-id 1234 --rule-id 1000 --conditions '[{"match":"specific_query_string_name","name":"q"}]'
 		$ azion create waf-exceptions --file "create.json" --waf-id 1234
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -76,7 +77,20 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 					fields.Name = answer
 				}
 
-				request = *sdk.NewWAFRuleRequest(fields.Name, []sdk.WAFExceptionConditionRequest{})
+				conditions := []sdk.WAFExceptionConditionRequest{}
+				if cmd.Flags().Changed("conditions") {
+					var err error
+					conditions, err = api.ParseConditions(fields.Conditions)
+					if err != nil {
+						logger.Debug("Error while parsing conditions flag", zap.Error(err))
+						return fmt.Errorf("%w: %s", msg.ErrorConditionsFlag, err.Error())
+					}
+				}
+				if len(conditions) == 0 {
+					return msg.ErrorConditionsRequired
+				}
+
+				request = *sdk.NewWAFRuleRequest(fields.Name, conditions)
 
 				if cmd.Flags().Changed("rule-id") {
 					request.SetRuleId(fields.RuleID)

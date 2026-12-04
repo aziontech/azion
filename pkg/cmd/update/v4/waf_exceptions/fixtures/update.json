@@ -1,0 +1,6 @@
+{
+  "name": "E1 renamed",
+  "conditions": [
+    { "match": "any_url" }
+  ]
+}
