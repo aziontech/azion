@@ -25,7 +25,11 @@ func TestDelete(t *testing.T) {
 		mock := &httpmock.Registry{}
 		mock.Register(
 			httpmock.REST(http.MethodDelete, deletePath),
-			httpmock.StatusStringResponse(http.StatusAccepted, `{"state":"executed"}`),
+			// The API answers with JSON; without the header the SDK cannot decode it.
+			httpmock.WithHeader(
+				httpmock.StatusStringResponse(http.StatusAccepted, `{"state":"executed"}`),
+				"Content-Type", "application/json",
+			),
 		)
 
 		f, stdout, _ := testutils.NewFactory(mock)

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/aziontech/azion-cli/pkg/contracts"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	sdk "github.com/aziontech/azionapi-v4-go-sdk-dev/azion-api"
 	"go.uber.org/zap/zapcore"
@@ -65,4 +66,66 @@ func TestRequestsUseWafAndExceptionIDsInTheRightPlaces(t *testing.T) {
 			t.Fatalf("got %s %s, want DELETE %s", *method, *path, wantPath)
 		}
 	})
+}
+
+// newStaticClient returns a client whose server always answers with the given
+// status, content type and body.
+func newStaticClient(t *testing.T, status int, contentType, body string) *Client {
+	t.Helper()
+	logger.New(zapcore.DebugLevel)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if contentType != "" {
+			w.Header().Set("Content-Type", contentType)
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+
+	return NewClient(srv.Client(), srv.URL, "token")
+}
+
+// callAll runs every client method and returns the error each one gives.
+func callAll(c *Client) map[string]error {
+	ctx := context.Background()
+	var patch sdk.PatchedWAFRuleRequest
+	patch.SetName("E1")
+	create := *sdk.NewWAFRuleRequest("E1", []sdk.WAFExceptionConditionRequest{})
+
+	_, listErr := c.List(ctx, &contracts.ListOptions{Page: 1, PageSize: 10}, testWafID)
+	_, getErr := c.Get(ctx, testWafID, testExceptionID)
+	_, createErr := c.Create(ctx, testWafID, create)
+	_, updateErr := c.Update(ctx, testWafID, testExceptionID, patch)
+	return map[string]error{
+		"list":   listErr,
+		"get":    getErr,
+		"create": createErr,
+		"update": updateErr,
+		"delete": c.Delete(ctx, testWafID, testExceptionID),
+	}
+}
+
+// A status that ErrorPerStatusCodeV4 has no case for, with a body that has no
+// "errors" array, used to come back as nil and be reported as a success.
+func TestRejectedRequestsAreReportedAsErrors(t *testing.T) {
+	c := newStaticClient(t, http.StatusTooManyRequests, "application/json", `{"detail":"Request was throttled."}`)
+
+	for method, err := range callAll(c) {
+		if err == nil {
+			t.Errorf("%s: a 429 response was reported as a success", method)
+		}
+	}
+}
+
+// A 2xx whose body the SDK cannot decode must not be reported as a success
+// with an empty result (e.g. "Updated WAF Exception with ID 0").
+func TestUndecodableSuccessResponsesAreReportedAsErrors(t *testing.T) {
+	errs := callAll(newStaticClient(t, http.StatusOK, "", ruleBody))
+
+	for _, method := range []string{"list", "get", "create", "update"} {
+		if err := errs[method]; err == nil {
+			t.Errorf("%s: an undecodable response was reported as a success", method)
+		}
+	}
 }
