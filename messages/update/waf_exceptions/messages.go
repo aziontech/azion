@@ -8,7 +8,7 @@ var (
 	FlagName            = "The WAF Exception's name"
 	FlagRuleID          = "The WAF Rule ID to create an exception for"
 	FlagPath            = "The path for the WAF Exception"
-	FlagConditions      = "The conditions for the WAF Exception (JSON format)"
+	FlagConditions      = "The conditions for the WAF Exception, as a JSON array (e.g. '[{\"match\":\"specific_query_string_name\",\"name\":\"q\"}]')"
 	FlagOperator        = "The operator for matching conditions: 'regex' or 'contains'"
 	FlagActive          = "Whether the WAF Exception is active or not"
 	FlagFile            = "Path to a JSON file containing the attributes that will be updated; you can use - for reading from stdin"

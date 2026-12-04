@@ -1,0 +1,6 @@
+{
+  "name": "E1",
+  "conditions": [
+    { "match": "specific_query_string_name", "name": "q" }
+  ]
+}
