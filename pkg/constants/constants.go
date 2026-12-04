@@ -10,6 +10,9 @@ var (
 	// StorageApiV6URL is the storage API of v6 accounts; StorageApiURL serves
 	// v3 and v4.
 	StorageApiV6URL string
+	// S3Region and S3Endpoint configure the Object Storage S3-compatible API
+	S3Region   string
+	S3Endpoint string
 )
 
 const (

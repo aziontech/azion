@@ -32,6 +32,8 @@ LDFLAGS=-X github.com/aziontech/azion-cli/pkg/cmd/version.BinVersion=$(BIN_VERSI
 		-X github.com/aziontech/azion-cli/pkg/constants.AuthURL=$$AUTH_URL \
 		-X github.com/aziontech/azion-cli/pkg/constants.StorageApiURL=$$STORAGE_URL \
 		-X github.com/aziontech/azion-cli/pkg/constants.StorageApiV6URL=$$STORAGE_V6_URL \
+		-X github.com/aziontech/azion-cli/pkg/constants.S3Region=$$S3_REGION \
+		-X github.com/aziontech/azion-cli/pkg/constants.S3Endpoint=$$S3_ENDPOINT \
 		-X github.com/aziontech/azion-cli/pkg/cmd/deploy.DeployURL=$$CONSOLE \
 		-X github.com/aziontech/azion-cli/pkg/cmd/deploy.ScriptID=$$SCRIPT_ID
 LDFLAGS_STRIP=-s -w

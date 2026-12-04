@@ -102,6 +102,8 @@ jobs:
           API_V6_URL: https://api.azion.com/v6
           STORAGE_URL: https://api.azion.com/v4
           STORAGE_V6_URL: https://api.azion.com/v6
+          S3_REGION: us-east
+          S3_ENDPOINT: https://s3.us-east-005.azionstorage.net
           AUTH_URL: https://sso.azion.com/api
           SEGMENT_KEY: Irg63QfdvWpoANAVeCBEwfxXBKvoSSzt
           CONSOLE: https://console.azion.com
