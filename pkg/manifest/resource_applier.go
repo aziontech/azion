@@ -20,6 +20,7 @@ import (
 	functionsApi "github.com/aziontech/azion-cli/pkg/api/function"
 	apiPurge "github.com/aziontech/azion-cli/pkg/api/realtime_purge"
 	apiStorage "github.com/aziontech/azion-cli/pkg/api/storage"
+	apiWaf "github.com/aziontech/azion-cli/pkg/api/waf"
 	apiWorkloads "github.com/aziontech/azion-cli/pkg/api/workloads"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/contracts"
@@ -52,6 +53,7 @@ type ResourceContext struct {
 	FirewallClient             *apiFirewall.Client
 	FirewallFunctionInstClient *apiFirewallInstance.Client
 	StorageClient              *apiStorage.Client
+	WAFClient                  *apiWaf.Client
 
 	// ID Mappings - these track created/existing resource IDs
 	CacheIds                map[string]int64
@@ -63,6 +65,7 @@ type ResourceContext struct {
 	FirewallIds             map[string]int64
 	FirewallRuleIds         map[string]firewallRuleIdRef
 	FirewallFunctionInstIds map[string]firewallFunctionInstIdRef
+	WAFIds                  map[string]int64
 }
 
 type firewallRuleIdRef struct {
@@ -104,6 +107,7 @@ func NewResourceContext(
 		FirewallClient:             registry.Firewall(f),
 		FirewallFunctionInstClient: registry.FirewallInstance(f),
 		StorageClient:              registry.Storage(f),
+		WAFClient:                  registry.WAF(f),
 
 		// Initialize ID maps
 		CacheIds:                make(map[string]int64),
@@ -115,6 +119,7 @@ func NewResourceContext(
 		FirewallIds:             make(map[string]int64),
 		FirewallRuleIds:         make(map[string]firewallRuleIdRef),
 		FirewallFunctionInstIds: make(map[string]firewallFunctionInstIdRef),
+		WAFIds:                  make(map[string]int64),
 	}
 
 	// Populate ID maps from existing config
@@ -152,6 +157,10 @@ func (rc *ResourceContext) populateIdMapsFromConfig() {
 
 	for _, connectorConf := range rc.Conf.Connectors {
 		rc.ConnectorIds[connectorConf.Name] = connectorConf.Id
+	}
+
+	for _, wafConf := range rc.Conf.WAFs {
+		rc.WAFIds[wafConf.Name] = wafConf.Id
 	}
 
 	for _, fwConf := range rc.Conf.Firewalls {
@@ -871,8 +880,13 @@ func (rc *ResourceContext) ApplyWorkloadDeployments(deployments []contracts.Work
 	}
 
 	for _, deployment := range deployments {
+		firewallID, err := rc.resolveDeploymentFirewall(deployment)
+		if err != nil {
+			return err
+		}
+
 		if id := rc.DeploymentIds[deployment.Name]; id > 0 {
-			request := transformWorkloadDeploymentRequestUpdate(deployment, rc.Conf)
+			request := transformWorkloadDeploymentRequestUpdate(deployment, rc.Conf, firewallID)
 			updated, err := rc.WorkloadClient.UpdateDeployment(rc.Ctx, request, rc.Conf.Workloads.Id, id)
 			if err != nil {
 				return err
@@ -881,7 +895,7 @@ func (rc *ResourceContext) ApplyWorkloadDeployments(deployments []contracts.Work
 			logger.FInfoFlags(rc.Factory.IOStreams.Out, msgf, rc.Factory.Format, rc.Factory.Out)
 			*rc.Msgs = append(*rc.Msgs, msgf)
 		} else {
-			request := transformWorkloadDeploymentRequestCreate(deployment, rc.Conf)
+			request := transformWorkloadDeploymentRequestCreate(deployment, rc.Conf, firewallID)
 			resp, err := rc.WorkloadClient.CreateDeployment(rc.Ctx, request, rc.Conf.Workloads.Id)
 			if err != nil {
 				return err
@@ -970,6 +984,9 @@ func (rc *ResourceContext) ApplyFirewalls(firewalls []contracts.FirewallManifest
 				firewallId = created.GetId()
 				firewallName = created.GetName()
 				rc.FirewallIds[firewallName] = firewallId
+				// Deployments refer to the Firewall by the name the manifest
+				// gives it, which a rename after a name clash leaves behind.
+				rc.FirewallIds[originalName] = firewallId
 				msgf := fmt.Sprintf(msg.ManifestCreateFirewall, created.GetName(), created.GetId())
 				logger.FInfoFlags(rc.Factory.IOStreams.Out, msgf, rc.Factory.Format, rc.Factory.Out)
 				*rc.Msgs = append(*rc.Msgs, msgf)
@@ -1067,7 +1084,7 @@ func (rc *ResourceContext) ApplyFirewalls(firewalls []contracts.FirewallManifest
 		// Now process rules - they can reference function instances by name
 		fwRuleConf := []contracts.AzionJsonDataFirewallRule{}
 		for _, rule := range fwMan.RulesEngine {
-			sdkRule, err := convertFirewallRuleToSDK(rule, funcInstLookup)
+			sdkRule, err := convertFirewallRuleToSDK(rule, funcInstLookup, rc.wafLookup)
 			if err != nil {
 				logger.Debug("Error converting firewall rule from manifest", zap.Error(err))
 				return err

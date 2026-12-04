@@ -1,10 +1,12 @@
 package manifest
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
 
+	msg "github.com/aziontech/azion-cli/messages/manifest"
 	"github.com/aziontech/azion-cli/pkg/contracts"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	edgesdk "github.com/aziontech/azionapi-v4-go-sdk-dev/azion-api"
@@ -12,13 +14,25 @@ import (
 
 type FuncInstLookup func(name string) (int64, bool)
 
-func convertFirewallRuleToSDK(rule contracts.FirewallManifestRule, funcInstLookup FuncInstLookup) (edgesdk.FirewallRuleRequest, error) {
+// WafLookup resolves the name of a WAF declared in the manifest to its id.
+type WafLookup func(name string) (int64, bool)
+
+// The modes the API takes for set_waf. "learning" is what Logging used to be
+// called, and is still the only spelling the bundler's validation lets through,
+// so it is sent as "logging".
+const (
+	wafModeLogging  = "logging"
+	wafModeBlocking = "blocking"
+	wafModeLearning = "learning"
+)
+
+func convertFirewallRuleToSDK(rule contracts.FirewallManifestRule, funcInstLookup FuncInstLookup, wafLookup WafLookup) (edgesdk.FirewallRuleRequest, error) {
 	criteria, err := convertFirewallCriteria(rule.Criteria)
 	if err != nil {
 		return edgesdk.FirewallRuleRequest{}, fmt.Errorf("error converting criteria for rule %q: %w", rule.Name, err)
 	}
 
-	behaviors, err := convertFirewallBehaviors(rule.Behaviors, funcInstLookup)
+	behaviors, err := convertFirewallBehaviors(rule.Behaviors, funcInstLookup, wafLookup)
 	if err != nil {
 		return edgesdk.FirewallRuleRequest{}, fmt.Errorf("error converting behaviors for rule %q: %w", rule.Name, err)
 	}
@@ -72,10 +86,10 @@ func convertFirewallCriteria(criteria [][]contracts.FirewallManifestCriterion) (
 }
 
 // convertFirewallBehaviors converts manifest behaviors to SDK types.
-func convertFirewallBehaviors(behaviors []contracts.FirewallManifestBehavior, funcInstLookup FuncInstLookup) ([]edgesdk.FirewallBehaviorRequest, error) {
+func convertFirewallBehaviors(behaviors []contracts.FirewallManifestBehavior, funcInstLookup FuncInstLookup, wafLookup WafLookup) ([]edgesdk.FirewallBehaviorRequest, error) {
 	result := make([]edgesdk.FirewallBehaviorRequest, len(behaviors))
 	for i, b := range behaviors {
-		sdkBehavior, err := convertSingleFirewallBehavior(b, funcInstLookup)
+		sdkBehavior, err := convertSingleFirewallBehavior(b, funcInstLookup, wafLookup)
 		if err != nil {
 			return nil, fmt.Errorf("error converting behavior %q: %w", b.Type, err)
 		}
@@ -85,7 +99,7 @@ func convertFirewallBehaviors(behaviors []contracts.FirewallManifestBehavior, fu
 }
 
 // convertSingleFirewallBehavior converts a single manifest behavior to an SDK behavior.
-func convertSingleFirewallBehavior(b contracts.FirewallManifestBehavior, funcInstLookup FuncInstLookup) (edgesdk.FirewallBehaviorRequest, error) {
+func convertSingleFirewallBehavior(b contracts.FirewallManifestBehavior, funcInstLookup FuncInstLookup, wafLookup WafLookup) (edgesdk.FirewallBehaviorRequest, error) {
 	switch b.Type {
 	case "deny", "drop":
 		// No-args behaviors
@@ -124,7 +138,7 @@ func convertSingleFirewallBehavior(b contracts.FirewallManifestBehavior, funcIns
 		return convertCustomResponseBehavior(b)
 
 	case "set_waf":
-		return convertWafBehavior(b)
+		return convertWafBehavior(b, wafLookup)
 
 	default:
 		logger.Debug(fmt.Sprintf("Unknown firewall behavior type: %s, attempting object args conversion", b.Type))
@@ -200,17 +214,25 @@ func convertCustomResponseBehavior(b contracts.FirewallManifestBehavior) (edgesd
 }
 
 // convertWafBehavior converts a set_waf behavior.
-func convertWafBehavior(b contracts.FirewallManifestBehavior) (edgesdk.FirewallBehaviorRequest, error) {
+//
+// waf_id is either the name of a WAF declared in the manifest or the id of one
+// that already exists. The name is tried first, so a WAF that happens to be
+// named with digits still resolves to itself.
+func convertWafBehavior(b contracts.FirewallManifestBehavior, wafLookup WafLookup) (edgesdk.FirewallBehaviorRequest, error) {
 	attrs := b.Attributes
 
-	wafId, err := toInt64(attrs["waf_id"])
+	wafId, err := resolveWafID(attrs["waf_id"], wafLookup)
 	if err != nil {
-		return edgesdk.FirewallBehaviorRequest{}, fmt.Errorf("set_waf requires integer 'waf_id' attribute: %w", err)
+		return edgesdk.FirewallBehaviorRequest{}, err
 	}
 
 	mode, err := toString(attrs["mode"])
 	if err != nil {
 		return edgesdk.FirewallBehaviorRequest{}, fmt.Errorf("set_waf requires string 'mode' attribute: %w", err)
+	}
+	mode, err = normalizeWafMode(mode)
+	if err != nil {
+		return edgesdk.FirewallBehaviorRequest{}, err
 	}
 
 	wafAttrs := edgesdk.NewFirewallBehaviorSetWafAttributesRequest(wafId, mode)
@@ -219,6 +241,33 @@ func convertWafBehavior(b contracts.FirewallManifestBehavior) (edgesdk.FirewallB
 	objArgs := edgesdk.NewFirewallBehaviorObjectArgsRequest(b.Type, objAttrs)
 
 	return edgesdk.FirewallBehaviorObjectArgsRequestAsFirewallBehaviorRequest(objArgs), nil
+}
+
+func resolveWafID(v interface{}, wafLookup WafLookup) (int64, error) {
+	if v == nil {
+		return 0, errors.New("set_waf requires the 'waf_id' attribute")
+	}
+	if name, ok := v.(string); ok && wafLookup != nil {
+		if id, found := wafLookup(name); found {
+			return id, nil
+		}
+	}
+	id, err := toInt64(v)
+	if err != nil {
+		return 0, fmt.Errorf(msg.ErrorWafRef, fmt.Sprintf("%v", v))
+	}
+	return id, nil
+}
+
+func normalizeWafMode(mode string) (string, error) {
+	switch mode {
+	case wafModeLogging, wafModeLearning:
+		return wafModeLogging, nil
+	case wafModeBlocking:
+		return wafModeBlocking, nil
+	default:
+		return "", fmt.Errorf(msg.ErrorWafMode, mode)
+	}
 }
 
 // convertGenericObjectArgsBehavior attempts to convert an unknown behavior type

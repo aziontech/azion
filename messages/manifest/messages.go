@@ -22,6 +22,8 @@ const (
 	ManifestOrderFirewallRule              = "Rules Engine of Firewall with id %d successfully ordered\n"
 	ManifestCreateFirewallFunctionInstance = "Firewall Function Instance %s with id %d successfully created\n"
 	ManifestUpdateFirewallFunctionInstance = "Firewall Function Instance %s with id %d successfully updated\n"
+	ManifestCreateWAF                      = "WAF %s with id %d successfully created\n"
+	ManifestUpdateWAF                      = "WAF %s with id %d successfully updated\n"
 	ManifestCreateFunction                 = "Function %s with id %d successfully created\n"
 	ManifestUpdateFunction                 = "Function %s with id %d successfully updated\n"
 	ManifestCreateFunctionInstance         = "Function Instance %s with id %d successfully created\n"

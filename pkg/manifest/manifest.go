@@ -91,6 +91,12 @@ func (man *ManifestInterpreter) CreateResources(conf *contracts.AzionApplication
 	rc := NewResourceContext(f, conf, manifest, projectConf, msgs, man.WriteAzionJsonContent)
 	rc.ConfigFile = man.ConfigFile
 
+	// Checked before the first API call, so that a reference that cannot be
+	// resolved fails the run without leaving half of the resources created.
+	if err := rc.ValidateReferences(); err != nil {
+		return err
+	}
+
 	_, err := pipeline.Run(rc.Ctx, V4Pipeline{}, rc, &pipeline.Plan{
 		Factory: f,
 		Msgs:    msgs,

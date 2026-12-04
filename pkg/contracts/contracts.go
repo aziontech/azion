@@ -72,6 +72,7 @@ type AzionApplicationOptions struct {
 	Workloads     AzionJsonDataWorkload        `json:"workloads"`
 	Connectors    []AzionJsonDataConnectors    `json:"connectors"`
 	Firewalls     []AzionJsonDataFirewall      `json:"firewalls,omitempty"`
+	WAFs          []AzionJsonDataWAF           `json:"wafs,omitempty"`
 }
 
 type AzionApplicationOptionsV3 struct {
@@ -212,6 +213,13 @@ type AzionJsonDataCacheSettings struct {
 	Name string `json:"name"`
 }
 
+// AzionJsonDataWAF tracks a WAF rule set created from the manifest's "waf"
+// entries, so that the next run updates it instead of creating another one.
+type AzionJsonDataWAF struct {
+	Id   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
 type AzionJsonDataFirewall struct {
 	Id                int64                                   `json:"id"`
 	Name              string                                  `json:"name"`
@@ -263,7 +271,16 @@ type ManifestV4 struct {
 	Workloads           []WorkloadManifest         `json:"workloads"`
 	WorkloadDeployments []WorkloadDeployment       `json:"workload_deployments,omitempty"`
 	Firewalls           []FirewallManifest         `json:"firewall,omitempty"`
+	WAFs                []WAFManifest              `json:"waf,omitempty"`
 	Purge               []PurgeManifest            `json:"purge"`
+}
+
+// WAFManifest is a WAF rule set declared in the manifest.json file. The bundler
+// also writes product_version, which the v4 API takes no input for.
+type WAFManifest struct {
+	Name           string                                 `json:"name"`
+	Active         *bool                                  `json:"active,omitempty"`
+	EngineSettings *edgesdk.WAFEngineSettingsFieldRequest `json:"engine_settings,omitempty"`
 }
 
 type FirewallManifest struct {
