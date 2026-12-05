@@ -1,4 +1,4 @@
-package cells
+package function
 
 import (
 	"errors"
@@ -44,6 +44,42 @@ func TestNewCmd(t *testing.T) {
 	cobracmd := NewCobraCmd(cmd)
 	assert.NotNil(t, cmd)
 	assert.IsType(t, &cobra.Command{}, cobracmd)
+}
+
+func TestDeprecatedCellsAliasWarning(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	tests := []struct {
+		name        string
+		calledAs    string
+		wantWarning bool
+	}{
+		{name: "called as cells prints the deprecation warning", calledAs: "cells", wantWarning: true},
+		{name: "called as function prints no warning", calledAs: "function", wantWarning: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f, stdout, stderr := testutils.NewFactory(&httpmock.Registry{})
+
+			logsCmd := NewLogsCmd(f)
+			logsCmd.GetLogs = mockCellsConsoleLogs
+
+			// CalledAs is only set when the command is reached through a parent.
+			parent := &cobra.Command{Use: "logs"}
+			parent.AddCommand(NewCobraCmd(logsCmd))
+			parent.SetArgs([]string{tt.calledAs})
+
+			require.NoError(t, parent.Execute())
+			assert.Contains(t, stdout.String(), "Function ID: 1234")
+			if tt.wantWarning {
+				assert.Contains(t, stderr.String(), "deprecated")
+				assert.Contains(t, stderr.String(), "azion logs function")
+			} else {
+				assert.Empty(t, stderr.String())
+			}
+		})
+	}
 }
 
 func TestPrintLogs(t *testing.T) {
