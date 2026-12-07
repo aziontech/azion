@@ -115,6 +115,11 @@ func TestCreate(t *testing.T) {
 			wantErr: msg.ErrorConditionsFlag,
 		},
 		{
+			name:    "fails when conditions is null",
+			args:    []string{"--waf-id", "50965", "--name", "E1", "--conditions", "null"},
+			wantErr: msg.ErrorConditionsFlag,
+		},
+		{
 			name:    "fails on an unknown match",
 			args:    []string{"--waf-id", "50965", "--name", "E1", "--conditions", `[{"match":"bogus"}]`},
 			wantErr: msg.ErrorConditionsFlag,

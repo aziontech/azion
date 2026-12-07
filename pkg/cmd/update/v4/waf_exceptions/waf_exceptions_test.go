@@ -93,6 +93,11 @@ func TestUpdate(t *testing.T) {
 			wantErr: msg.ErrorConditionsFlag,
 		},
 		{
+			name:    "fails when conditions is null",
+			args:    []string{"--waf-id", "50965", "--exception-id", "327496", "--conditions", "null"},
+			wantErr: msg.ErrorConditionsFlag,
+		},
+		{
 			name:    "fails on an unknown match",
 			args:    []string{"--waf-id", "50965", "--exception-id", "327496", "--conditions", `[{"match":"bogus"}]`},
 			wantErr: msg.ErrorConditionsFlag,

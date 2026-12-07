@@ -15,6 +15,11 @@ func ParseConditions(raw string) ([]sdk.WAFExceptionConditionRequest, error) {
 	if err := json.Unmarshal([]byte(raw), &conditions); err != nil {
 		return nil, err
 	}
+	// json.Unmarshal turns "null" into a nil slice without an error. Left
+	// through, an update would send no conditions at all and report success.
+	if conditions == nil {
+		return nil, fmt.Errorf("conditions must be a JSON array, not null")
+	}
 
 	for i := range conditions {
 		if conditions[i].GetActualInstance() == nil {

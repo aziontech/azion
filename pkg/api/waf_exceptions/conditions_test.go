@@ -20,6 +20,9 @@ func TestParseConditions(t *testing.T) {
 		{name: "unknown match", raw: `[{"match":"bogus"}]`, wantErr: true},
 		{name: "missing match", raw: `[{"name":"q"}]`, wantErr: true},
 		{name: "invalid json", raw: `[{`, wantErr: true},
+		{name: "null", raw: `null`, wantErr: true},
+		{name: "null with spaces", raw: ` null `, wantErr: true},
+		{name: "null element", raw: `[null]`, wantErr: true},
 	}
 
 	for _, tt := range tests {
