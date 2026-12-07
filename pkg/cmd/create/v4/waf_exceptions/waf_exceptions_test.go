@@ -1,6 +1,7 @@
 package wafexceptions
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"testing"
@@ -19,8 +20,29 @@ const (
 	createResponse = `{"data":{"id":327496,"name":"E1","conditions":[{"match":"any_url"}],"active":true}}`
 )
 
+// stubPrompts answers the command's prompts from answers, keyed by prompt
+// message, and records which prompts were shown. A prompt without an answer
+// fails the test, so no test can block waiting for a terminal.
+func stubPrompts(t *testing.T, answers map[string]string) *[]string {
+	t.Helper()
+	asked := []string{}
+	previous := askInput
+	askInput = func(prompt string) (string, error) {
+		asked = append(asked, prompt)
+		answer, ok := answers[prompt]
+		if !ok {
+			t.Errorf("unexpected prompt: %q", prompt)
+			return "", errors.New("unexpected prompt")
+		}
+		return answer, nil
+	}
+	t.Cleanup(func() { askInput = previous })
+	return &asked
+}
+
 func TestCreate(t *testing.T) {
 	logger.New(zapcore.DebugLevel)
+	stubPrompts(t, nil) // tests that give every value as a flag must not prompt
 
 	t.Run("sends the conditions given in the flag", func(t *testing.T) {
 		mock := &httpmock.Registry{}
@@ -100,11 +122,6 @@ func TestCreate(t *testing.T) {
 		wantErr error
 	}{
 		{
-			name:    "fails without conditions",
-			args:    []string{"--waf-id", "50965", "--name", "E1"},
-			wantErr: msg.ErrorConditionsRequired,
-		},
-		{
 			name:    "fails with an empty conditions list",
 			args:    []string{"--waf-id", "50965", "--name", "E1", "--conditions", "[]"},
 			wantErr: msg.ErrorConditionsRequired,
@@ -140,6 +157,77 @@ func TestCreate(t *testing.T) {
 
 			err := cmd.Execute()
 			require.ErrorIs(t, err, tt.wantErr)
+			require.Empty(t, mock.Requests)
+		})
+	}
+
+	t.Run("asks for every value in interactive mode", func(t *testing.T) {
+		asked := stubPrompts(t, map[string]string{
+			msg.AskInputWafID:      "50965",
+			msg.AskInputName:       "E1",
+			msg.AskInputConditions: `[{"match":"specific_query_string_name","name":"q"}]`,
+		})
+
+		mock := &httpmock.Registry{}
+		var payload map[string]interface{}
+		mock.Register(
+			httpmock.REST(http.MethodPost, createPath),
+			jsonResponder(httpmock.RESTPayload(http.StatusCreated, createResponse, func(p map[string]interface{}) { payload = p })),
+		)
+
+		f, stdout, _ := testutils.NewFactory(mock)
+		cmd := NewCmd(f)
+		cmd.SetArgs([]string{})
+
+		require.NoError(t, cmd.Execute())
+		require.Equal(t, []string{msg.AskInputWafID, msg.AskInputName, msg.AskInputConditions}, *asked)
+		require.Equal(t, fmt.Sprintf(msg.OutputSuccess, int64(327496)), stdout.String())
+		require.Equal(t, "E1", payload["name"])
+		require.Equal(t, []interface{}{
+			map[string]interface{}{"match": "specific_query_string_name", "name": "q"},
+		}, payload["conditions"])
+		mock.Verify(t)
+	})
+
+	t.Run("asks only for the conditions when the flags give the rest", func(t *testing.T) {
+		asked := stubPrompts(t, map[string]string{msg.AskInputConditions: `[{"match":"any_url"}]`})
+
+		mock := &httpmock.Registry{}
+		var payload map[string]interface{}
+		mock.Register(
+			httpmock.REST(http.MethodPost, createPath),
+			jsonResponder(httpmock.RESTPayload(http.StatusCreated, createResponse, func(p map[string]interface{}) { payload = p })),
+		)
+
+		f, _, _ := testutils.NewFactory(mock)
+		cmd := NewCmd(f)
+		cmd.SetArgs([]string{"--waf-id", "50965", "--name", "E1"})
+
+		require.NoError(t, cmd.Execute())
+		require.Equal(t, []string{msg.AskInputConditions}, *asked)
+		require.Equal(t, []interface{}{map[string]interface{}{"match": "any_url"}}, payload["conditions"])
+	})
+
+	invalidAnswers := []struct {
+		name    string
+		answer  string
+		wantErr error
+	}{
+		{name: "fails on an empty list answered at the prompt", answer: `[]`, wantErr: msg.ErrorConditionsRequired},
+		{name: "fails on a non-array answered at the prompt", answer: `{"match":"any_url"}`, wantErr: msg.ErrorConditionsFlag},
+		{name: "fails on invalid JSON answered at the prompt", answer: `any_url`, wantErr: msg.ErrorConditionsFlag},
+	}
+	for _, tt := range invalidAnswers {
+		t.Run(tt.name, func(t *testing.T) {
+			stubPrompts(t, map[string]string{msg.AskInputConditions: tt.answer})
+
+			// No stubs: these must fail before any request is sent.
+			mock := &httpmock.Registry{}
+			f, _, _ := testutils.NewFactory(mock)
+			cmd := NewCmd(f)
+			cmd.SetArgs([]string{"--waf-id", "50965", "--name", "E1"})
+
+			require.ErrorIs(t, cmd.Execute(), tt.wantErr)
 			require.Empty(t, mock.Requests)
 		})
 	}
