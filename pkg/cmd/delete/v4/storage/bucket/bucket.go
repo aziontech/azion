@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/MakeNowJust/heredoc"
 	msg "github.com/aziontech/azion-cli/messages/storage"
@@ -85,7 +86,7 @@ func NewBucketCmd(delete *DeleteBucketCmd, f *cmdutil.Factory) *cobra.Command {
 
 			err = client.DeleteBucket(ctx, delete.BucketName)
 			if err != nil {
-				if strings.Contains(err.Error(), msg.ERROR_NO_EMPTY_BUCKET) {
+				if isBucketNotEmpty(err) {
 					if !delete.ForceDelete {
 						if !delete.ConfirmDelete(f.GlobalFlagAll, msg.ASK_NOT_EMPTY_BUCKET, false) {
 							return nil
@@ -98,7 +99,7 @@ func NewBucketCmd(delete *DeleteBucketCmd, f *cmdutil.Factory) *cobra.Command {
 					}
 					err := client.DeleteBucket(ctx, delete.BucketName)
 					if err != nil {
-						if strings.Contains(err.Error(), msg.ERROR_NO_EMPTY_BUCKET) {
+						if isBucketNotEmpty(err) {
 							logger.FInfo(f.IOStreams.Out, "Bucket deletion was scheduled successfully\n")
 							return schedule.NewSchedule(nil, f, delete.BucketName, schedule.DELETE_BUCKET)
 						} else {
@@ -126,14 +127,33 @@ func NewBucketCmd(delete *DeleteBucketCmd, f *cmdutil.Factory) *cobra.Command {
 	return cobraCmd
 }
 
+// isBucketNotEmpty reports whether the API refused the delete because the
+// bucket still holds objects. A bucket still used by other resources is never
+// that, whatever its references' names say: emptying it would not help.
+func isBucketNotEmpty(err error) bool {
+	var referenced *api.BucketReferencedError
+	return !errors.As(err, &referenced) && strings.Contains(err.Error(), msg.ERROR_NO_EMPTY_BUCKET)
+}
+
+// referenceLookupBudget caps the time spent finding out what each reference
+// is, all lookups together. The delete has already failed and the error is
+// useful without the kinds, so it must not wait for the HTTP timeout once per
+// reference. A connector lookup takes about 1.5s, so this covers one or two.
+var referenceLookupBudget = 5 * time.Second
+
 // bucketError wraps an API error in the generic delete message, except when
 // the bucket is still used by other resources: that message already says
 // what went wrong and what to do, and gets each resource's kind added.
 func (d *DeleteBucketCmd) bucketError(ctx context.Context, err error) error {
 	var refErr *api.BucketReferencedError
 	if errors.As(err, &refErr) {
+		lookupCtx, cancel := context.WithTimeout(ctx, referenceLookupBudget)
+		defer cancel()
 		for i, ref := range refErr.References {
-			refErr.References[i].Kind = d.ReferenceKind(ctx, refErr.Bucket, ref)
+			if lookupCtx.Err() != nil {
+				break
+			}
+			refErr.References[i].Kind = d.ReferenceKind(lookupCtx, refErr.Bucket, ref)
 		}
 		return refErr
 	}
