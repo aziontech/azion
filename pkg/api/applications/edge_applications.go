@@ -159,7 +159,7 @@ func (c *Client) ListRulesEngineResponse(ctx context.Context, opts *contracts.Li
 		Ordering(opts.OrderBy).
 		Page(opts.Page).
 		PageSize(opts.PageSize).
-		Search(opts.Sort).Execute()
+		Search(opts.Filter).Execute()
 
 	if err != nil {
 		errBody := ""
@@ -186,7 +186,7 @@ func (c *Client) ListRulesEngineRequest(ctx context.Context, opts *contracts.Lis
 		Ordering(opts.OrderBy).
 		Page(opts.Page).
 		PageSize(opts.PageSize).
-		Search(opts.Sort).Execute()
+		Search(opts.Filter).Execute()
 
 	if err != nil {
 		errBody := ""
@@ -443,7 +443,7 @@ func (c *Client) EdgeFuncInstancesList(ctx context.Context, opts *contracts.List
 		Ordering(opts.OrderBy).
 		Page(opts.Page).
 		PageSize(opts.PageSize).
-		Search(opts.Sort).Execute()
+		Search(opts.Filter).Execute()
 
 	if err != nil {
 		errBody := ""
