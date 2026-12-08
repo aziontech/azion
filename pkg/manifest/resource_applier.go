@@ -1084,7 +1084,7 @@ func (rc *ResourceContext) ApplyFirewalls(firewalls []contracts.FirewallManifest
 		// Now process rules - they can reference function instances by name
 		fwRuleConf := []contracts.AzionJsonDataFirewallRule{}
 		for _, rule := range fwMan.RulesEngine {
-			sdkRule, err := convertFirewallRuleToSDK(rule, funcInstLookup, rc.wafLookup)
+			sdkRule, err := convertFirewallRuleToSDK(rule, funcInstLookup)
 			if err != nil {
 				logger.Debug("Error converting firewall rule from manifest", zap.Error(err))
 				return err

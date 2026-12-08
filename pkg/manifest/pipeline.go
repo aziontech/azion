@@ -107,8 +107,8 @@ func (V4Pipeline) Steps() []pipeline.Step[ResourceContext] {
 		},
 		{
 			// WAFs and Firewalls come before the Workload Deployments: a
-			// Deployment is created pointing at its Firewall, and a Firewall
-			// rule at its WAF, so each one needs the other's id to exist.
+			// Deployment is created pointing at its Firewall, so the
+			// Firewall's id needs to exist.
 			//
 			// WAFs have no entry in the timing summary.
 			Name:    "ManifestWAFs",

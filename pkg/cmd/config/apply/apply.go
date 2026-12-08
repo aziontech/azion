@@ -217,7 +217,7 @@ func (cmd *ApplyCmd) Run(fields *Fields) error {
 	}
 
 	// WAFs and Firewalls come before the Workload Deployments: a Deployment is
-	// created pointing at its Firewall, and a Firewall rule at its WAF.
+	// created pointing at its Firewall.
 	if len(manifestStructure.WAFs) > 0 {
 		if err := rc.ApplyWAFs(manifestStructure.WAFs); err != nil {
 			return err
