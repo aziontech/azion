@@ -99,8 +99,15 @@ func NewCobraCmd(describe *DescribeCmd, f *cmdutil.Factory) *cobra.Command {
 				Values: &resp,
 			}
 
-			if cmd.Flags().Changed("with-code") {
-				// describeOut.Field = resp.
+			withCode, err := cmd.Flags().GetBool("with-code")
+			if err != nil {
+				return err
+			}
+			if withCode {
+				describeOut.Field = resp.GetCode()
+				if vendor := resp.GetVendor(); vendor != "" {
+					describeOut.Field = fmt.Sprintf(msg.DescribeVendorCodeWarning, vendor)
+				}
 			}
 
 			return output.Print(&describeOut)
