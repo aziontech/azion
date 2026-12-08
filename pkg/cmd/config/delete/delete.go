@@ -389,7 +389,10 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		}
 	}
 
-	// After the Firewalls, whose set_waf rules hold a reference to these.
+	// After the Firewalls, whose set_waf rules hold a reference to these. A WAF
+	// that could not be deleted stays in azion.json, so that running the
+	// command again can still find it.
+	var remainingWAFs []contracts.AzionJsonDataWAF
 	for _, waf := range azionJson.WAFs {
 		if waf.Id <= 0 {
 			continue
@@ -400,13 +403,14 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 			errs = append(errs, fmt.Sprintf("Failed to delete WAF '%s' (ID: %d): %v", waf.Name, waf.Id, err))
 			logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete WAF '%s': %v\n", waf.Name, err))
 			failCount++
+			remainingWAFs = append(remainingWAFs, waf)
 		} else {
 			successCount++
 		}
 	}
 
 	logger.FInfo(del.Io.Out, msg.ResettingConfig)
-	err = del.resetAzionJson(fields.ConfigDir)
+	err = del.resetAzionJson(fields.ConfigDir, remainingWAFs...)
 	if err != nil {
 		errs = append(errs, fmt.Sprintf("Failed to reset azion.json: %v", err))
 		logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to reset azion.json: %v\n", err))
@@ -435,7 +439,9 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 	return output.Print(&deleteOut)
 }
 
-func (del *DeleteCmd) resetAzionJson(configDir string) error {
+// resetAzionJson empties azion.json, keeping only the WAFs given: the ones
+// whose deletion failed.
+func (del *DeleteCmd) resetAzionJson(configDir string, remainingWAFs ...contracts.AzionJsonDataWAF) error {
 	wd, err := del.GetWorkDir()
 	if err != nil {
 		return err
@@ -448,7 +454,7 @@ func (del *DeleteCmd) resetAzionJson(configDir string) error {
 		configPath = path.Join(wd, configDir, "azion.json")
 	}
 
-	azionJson := &contracts.AzionApplicationOptions{}
+	azionJson := &contracts.AzionApplicationOptions{WAFs: remainingWAFs}
 	data, err := json.MarshalIndent(azionJson, "", "  ")
 	if err != nil {
 		logger.Debug("Error marshaling azion.json", zap.Error(err))

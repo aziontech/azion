@@ -1,6 +1,7 @@
 package delete
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -436,4 +437,32 @@ func TestConfigDelete_WAFs(t *testing.T) {
 			assert.Contains(t, stdout.String(), msg.DeleteSuccess)
 		})
 	}
+}
+
+// A WAF whose deletion fails is still in the workspace, so azion.json keeps
+// its id for the next run; the one that was deleted is dropped.
+func TestConfigDelete_KeepsWAFThatFailedToDelete(t *testing.T) {
+	mock := &httpmock.Registry{}
+	mock.Register(httpmock.REST("DELETE", "workspace/wafs/7"), httpmock.StatusStringResponse(204, ""))
+	mock.Register(httpmock.REST("DELETE", "workspace/wafs/8"), httpmock.StatusStringResponse(503, ""))
+
+	f, _, _ := testutils.NewFactory(mock)
+	deleteCmd := NewDeleteCmd(f)
+	deleteCmd.GetAzion = func(string) (*contracts.AzionApplicationOptions, error) {
+		return &contracts.AzionApplicationOptions{
+			WAFs: []contracts.AzionJsonDataWAF{{Id: 7, Name: "gone"}, {Id: 8, Name: "stuck"}},
+		}, nil
+	}
+	var written contracts.AzionApplicationOptions
+	deleteCmd.WriteFile = func(_ string, data []byte, _ fs.FileMode) error {
+		return json.Unmarshal(data, &written)
+	}
+	deleteCmd.GetWorkDir = mockGetWorkDirSuccess
+
+	cobraCmd := NewCobraCmd(deleteCmd)
+	cobraCmd.SetArgs([]string{"--force"})
+
+	_, err := cobraCmd.ExecuteC()
+	require.Error(t, err)
+	assert.Equal(t, []contracts.AzionJsonDataWAF{{Id: 8, Name: "stuck"}}, written.WAFs)
 }
