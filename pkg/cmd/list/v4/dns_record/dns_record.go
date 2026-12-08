@@ -111,7 +111,12 @@ func PrintTable(cmd *cobra.Command, f *cmdutil.Factory, opts *contracts.ListOpti
 			strings.Join(v.GetRdata(), ", "),
 		}
 		if opts.Details {
-			ln = append(ln, v.GetDescription(), v.GetPolicy(), fmt.Sprintf("%d", v.GetWeight()))
+			// Weight is only relevant to the 'weighted' policy.
+			weight := ""
+			if v.GetPolicy() == "weighted" && v.HasWeight() {
+				weight = fmt.Sprintf("%d", v.GetWeight())
+			}
+			ln = append(ln, v.GetDescription(), v.GetPolicy(), weight)
 		}
 		listOut.Lines = append(listOut.Lines, ln)
 	}
