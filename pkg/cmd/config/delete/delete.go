@@ -94,7 +94,7 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		return err
 	}
 
-	if azionJson.Application.ID == 0 && len(azionJson.Firewalls) == 0 && len(azionJson.Function) == 0 && azionJson.Workloads.Id == 0 {
+	if azionJson.Application.ID == 0 && len(azionJson.Firewalls) == 0 && len(azionJson.Function) == 0 && azionJson.Workloads.Id == 0 && len(azionJson.WAFs) == 0 {
 		logger.FInfo(del.Io.Out, "No resources found in azion.json to delete\n")
 		return nil
 	}
@@ -122,6 +122,7 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 	clientFwRules := registry.FirewallRules(del.f)
 	clientConnector := registry.Connector(del.f)
 	clientStorage := registry.Storage(del.f)
+	clientWAF := registry.WAF(del.f)
 
 	var errs []string
 	successCount := 0
@@ -385,6 +386,22 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 					successCount++
 				}
 			}
+		}
+	}
+
+	// After the Firewalls, whose set_waf rules hold a reference to these.
+	for _, waf := range azionJson.WAFs {
+		if waf.Id <= 0 {
+			continue
+		}
+		logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingWAF, waf.Name, waf.Id))
+		err := clientWAF.Delete(ctx, waf.Id)
+		if err != nil && !isNotFoundError(err) {
+			errs = append(errs, fmt.Sprintf("Failed to delete WAF '%s' (ID: %d): %v", waf.Name, waf.Id, err))
+			logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete WAF '%s': %v\n", waf.Name, err))
+			failCount++
+		} else {
+			successCount++
 		}
 	}
 

@@ -25,6 +25,7 @@ const (
 	DeletingWorkload        = "Deleting Workload '%s' (ID: %d)\n"
 	DeletingBucket          = "Deleting Storage Bucket '%s'\n"
 	DeletingConnector       = "Deleting Connector '%s' (ID: %d)\n"
+	DeletingWAF             = "Deleting WAF '%s' (ID: %d)\n"
 
 	// Confirmation
 	ConfirmDeletion = "This will delete all resources defined in azion.json. Continue? (y/N): "

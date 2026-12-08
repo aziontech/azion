@@ -2,7 +2,9 @@ package delete
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
+	"net/http"
 	"testing"
 
 	"github.com/aziontech/azion-cli/pkg/contracts"
@@ -396,6 +398,42 @@ func TestResetAzionJson(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 			}
+		})
+	}
+}
+
+// A project whose azion.json tracks nothing but a WAF still has something to
+// delete, and a WAF that is already gone does not fail the command.
+func TestConfigDelete_WAFs(t *testing.T) {
+	for _, status := range []int{204, 404} {
+		t.Run(fmt.Sprintf("WAF delete answers %d", status), func(t *testing.T) {
+			mock := &httpmock.Registry{}
+			deleted := false
+			mock.Register(
+				httpmock.REST("DELETE", "workspace/wafs/7"),
+				func(req *http.Request) (*http.Response, error) {
+					deleted = true
+					return httpmock.StatusStringResponse(status, "")(req)
+				},
+			)
+
+			f, stdout, _ := testutils.NewFactory(mock)
+			deleteCmd := NewDeleteCmd(f)
+			deleteCmd.GetAzion = func(string) (*contracts.AzionApplicationOptions, error) {
+				return &contracts.AzionApplicationOptions{
+					WAFs: []contracts.AzionJsonDataWAF{{Id: 7, Name: "storefront-waf"}},
+				}, nil
+			}
+			deleteCmd.WriteFile = mockWriteFileSuccess
+			deleteCmd.GetWorkDir = mockGetWorkDirSuccess
+
+			cobraCmd := NewCobraCmd(deleteCmd)
+			cobraCmd.SetArgs([]string{"--force"})
+
+			_, err := cobraCmd.ExecuteC()
+			require.NoError(t, err)
+			assert.True(t, deleted, "the WAF delete endpoint was not called")
+			assert.Contains(t, stdout.String(), msg.DeleteSuccess)
 		})
 	}
 }

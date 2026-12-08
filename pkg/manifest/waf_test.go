@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -50,8 +51,11 @@ func capture(t *testing.T, mock *httpmock.Registry, method, path, response strin
 
 func TestConvertWafBehavior(t *testing.T) {
 	lookup := func(name string) (int64, bool) {
-		if name == "storefront-waf" {
+		switch name {
+		case "storefront-waf":
 			return 77, true
+		case "12": // a WAF named with digits does not shadow the id 12
+			return 99, true
 		}
 		return 0, false
 	}
@@ -146,6 +150,13 @@ func TestValidateReferences(t *testing.T) {
 				Firewalls: []contracts.FirewallManifest{{Name: "fw", RulesEngine: rule(setWaf("storefront-waf", "blocking"))}},
 			},
 			wantErr: `references WAF "storefront-waf"`,
+		},
+		{
+			name: "the same WAF name declared twice",
+			manifest: contracts.ManifestV4{
+				WAFs: []contracts.WAFManifest{{Name: "storefront-waf"}, {Name: "storefront-waf"}},
+			},
+			wantErr: `WAF "storefront-waf" is declared more than once`,
 		},
 		{
 			name:     "Deployment names a Firewall nobody declares",
@@ -260,6 +271,35 @@ func TestApplyWAFs(t *testing.T) {
 		}
 	})
 
+	t.Run("keeps what was created when a later WAF fails", func(t *testing.T) {
+		mock := &httpmock.Registry{}
+		calls := 0
+		mock.Register(httpmock.REST("POST", "workspace/wafs"), func(req *http.Request) (*http.Response, error) {
+			calls++
+			if calls == 1 {
+				return httpmock.JSONFromString(wafResponse)(req)
+			}
+			return httpmock.StatusStringResponse(http.StatusBadRequest, `{"errors":[{"detail":"bad"}]}`)(req)
+		})
+		// A WAF tracked by a previous run that this manifest does not declare.
+		conf := &contracts.AzionApplicationOptions{WAFs: []contracts.AzionJsonDataWAF{{Id: 3, Name: "legacy-waf"}}}
+		var written []contracts.AzionJsonDataWAF
+		rc := newTestContext(t, mock, conf, &man)
+		rc.WriteConfigFunc = func(c *contracts.AzionApplicationOptions, _ string) error {
+			written = append([]contracts.AzionJsonDataWAF(nil), c.WAFs...)
+			return nil
+		}
+
+		wafs := []contracts.WAFManifest{man.WAFs[0], {Name: "second-waf"}}
+		if err := rc.ApplyWAFs(wafs); err == nil {
+			t.Fatal("ApplyWAFs succeeded, want the error of the second WAF")
+		}
+		want := []contracts.AzionJsonDataWAF{{Id: 3, Name: "legacy-waf"}, {Id: 7, Name: "storefront-waf"}}
+		if !reflect.DeepEqual(written, want) {
+			t.Errorf("azion.json WAFs written = %+v, want %+v", written, want)
+		}
+	})
+
 	t.Run("updates a WAF recorded by a previous run", func(t *testing.T) {
 		mock := &httpmock.Registry{}
 		capture(t, mock, "PATCH", "workspace/wafs/7", wafResponse)
@@ -273,4 +313,22 @@ func TestApplyWAFs(t *testing.T) {
 			t.Errorf("azion.json WAFs = %+v, want id 7 kept", conf.WAFs)
 		}
 	})
+}
+
+func TestRetainReferencedFirewalls(t *testing.T) {
+	deployment := func(firewall *string) contracts.WorkloadDeployment {
+		d := contracts.WorkloadDeployment{Name: "main"}
+		d.Strategy.Attributes.Firewall = firewall
+		return d
+	}
+	tracked := []contracts.AzionJsonDataFirewall{{Id: 9, Name: "fw"}, {Id: 8, Name: "unused"}, {Id: 5, Name: "applied"}}
+	applied := []contracts.AzionJsonDataFirewall{{Id: 5, Name: "applied"}}
+
+	got := retainReferencedFirewalls(tracked, applied, []contracts.WorkloadDeployment{
+		deployment(strPtr("fw")), deployment(strPtr("applied")), deployment(nil),
+	})
+	want := []contracts.AzionJsonDataFirewall{{Id: 9, Name: "fw"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("retained = %+v, want %+v", got, want)
+	}
 }

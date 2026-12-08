@@ -206,9 +206,9 @@ func convertCustomResponseBehavior(b contracts.FirewallManifestBehavior) (edgesd
 
 // convertWafBehavior converts a set_waf behavior.
 //
-// waf_id is either the name of a WAF declared in the manifest or the id of one
-// that already exists. The name is tried first, so a WAF that happens to be
-// named with digits still resolves to itself.
+// waf_id is either the id of a WAF, as a number or as digits in a string, or
+// the name of a WAF declared in the manifest. Anything that reads as an id is
+// one, as it always was; a name is only looked up when it does not.
 func convertWafBehavior(b contracts.FirewallManifestBehavior, wafLookup WafLookup) (edgesdk.FirewallBehaviorRequest, error) {
 	attrs := b.Attributes
 
@@ -234,16 +234,15 @@ func resolveWafID(v interface{}, wafLookup WafLookup) (int64, error) {
 	if v == nil {
 		return 0, errors.New("set_waf requires the 'waf_id' attribute")
 	}
+	if id, err := toInt64(v); err == nil {
+		return id, nil
+	}
 	if name, ok := v.(string); ok && wafLookup != nil {
 		if id, found := wafLookup(name); found {
 			return id, nil
 		}
 	}
-	id, err := toInt64(v)
-	if err != nil {
-		return 0, fmt.Errorf(msg.ErrorWafRef, fmt.Sprintf("%v", v))
-	}
-	return id, nil
+	return 0, fmt.Errorf(msg.ErrorWafRef, fmt.Sprintf("%v", v))
 }
 
 // convertGenericObjectArgsBehavior attempts to convert an unknown behavior type

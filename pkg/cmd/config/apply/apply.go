@@ -159,6 +159,9 @@ func (cmd *ApplyCmd) Run(fields *Fields) error {
 		cmd.WriteAzionJsonContent,
 	)
 
+	// A resource renamed after a name clash is renamed in this file too.
+	rc.ConfigFile = interpreter.ConfigFile
+
 	// Checked before the first API call, so that a reference that cannot be
 	// resolved fails the run without leaving half of the resources created.
 	if err := rc.ValidateReferences(); err != nil {

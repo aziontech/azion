@@ -1154,7 +1154,11 @@ func (rc *ResourceContext) ApplyFirewalls(firewalls []contracts.FirewallManifest
 		})
 	}
 
-	rc.Conf.Firewalls = firewallConf
+	var deployments []contracts.WorkloadDeployment
+	if rc.Manifest != nil {
+		deployments = rc.Manifest.WorkloadDeployments
+	}
+	rc.Conf.Firewalls = append(retainReferencedFirewalls(rc.Conf.Firewalls, firewallConf, deployments), firewallConf...)
 	return rc.WriteConfig()
 }
 
