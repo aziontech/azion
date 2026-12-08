@@ -14,6 +14,7 @@ var (
 	ErrorWorkloadIDRequired    = errors.New("Workload ID is required for this operation")
 	ErrorConnectorTypeNotFound = errors.New("Failed to determine connector type")
 	ErrorDeploymentFirewallRef = "Workload Deployment %q references Firewall %q, which is neither a Firewall declared in the azion.config file nor a numeric Firewall ID"
+	ErrorWafRef                = "set_waf references WAF %q, which is neither a WAF declared in the azion.config file nor a numeric WAF ID"
 	ErrorReadManifest          = "Failed to read the manifest.json file: %w. Please remember to install dependencies and build your project before running the deploy command"
 )
 

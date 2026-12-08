@@ -48,6 +48,57 @@ func capture(t *testing.T, mock *httpmock.Registry, method, path, response strin
 	return &payload
 }
 
+func TestConvertWafBehavior(t *testing.T) {
+	lookup := func(name string) (int64, bool) {
+		if name == "storefront-waf" {
+			return 77, true
+		}
+		return 0, false
+	}
+
+	tests := []struct {
+		name     string
+		behavior contracts.FirewallManifestBehavior
+		wantID   float64
+		wantMode string
+		wantErr  string
+	}{
+		{name: "WAF by name", behavior: setWaf("storefront-waf", "blocking"), wantID: 77, wantMode: "blocking"},
+		{name: "WAF by numeric id", behavior: setWaf(float64(12), "blocking"), wantID: 12, wantMode: "blocking"},
+		{name: "WAF by id written as a string", behavior: setWaf("12", "blocking"), wantID: 12, wantMode: "blocking"},
+		{name: "mode is sent as written", behavior: setWaf(float64(12), "logging"), wantID: 12, wantMode: "logging"},
+		{name: "unknown WAF name", behavior: setWaf("nope", "blocking"), wantErr: `references WAF "nope"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := convertWafBehavior(tt.behavior, lookup)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("error = %v, want it to contain %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(got)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var sent struct {
+				Attributes map[string]interface{} `json:"attributes"`
+			}
+			if err := json.Unmarshal(raw, &sent); err != nil {
+				t.Fatal(err)
+			}
+			if sent.Attributes["waf_id"] != tt.wantID || sent.Attributes["mode"] != tt.wantMode {
+				t.Errorf("sent %s, want waf_id %v and mode %q", raw, tt.wantID, tt.wantMode)
+			}
+		})
+	}
+}
+
 // The mock has no responder registered, so any API call fails the test: a
 // reference that cannot be resolved must be reported before anything is created.
 func TestValidateReferences(t *testing.T) {
@@ -70,17 +121,18 @@ func TestValidateReferences(t *testing.T) {
 			name: "WAF and Firewall declared in the manifest",
 			manifest: contracts.ManifestV4{
 				WAFs:                []contracts.WAFManifest{{Name: "storefront-waf"}},
-				Firewalls:           []contracts.FirewallManifest{{Name: "fw", RulesEngine: rule(setWaf(float64(7), "logging"))}},
+				Firewalls:           []contracts.FirewallManifest{{Name: "fw", RulesEngine: rule(setWaf("storefront-waf", "logging"))}},
 				WorkloadDeployments: deployment("fw"),
 			},
 		},
 		{
-			name: "Firewall recorded by a previous run",
+			name: "WAF and Firewall recorded by a previous run",
 			conf: contracts.AzionApplicationOptions{
+				WAFs:      []contracts.AzionJsonDataWAF{{Id: 7, Name: "storefront-waf"}},
 				Firewalls: []contracts.AzionJsonDataFirewall{{Id: 9, Name: "fw"}},
 			},
 			manifest: contracts.ManifestV4{
-				Firewalls:           []contracts.FirewallManifest{{Name: "other", RulesEngine: rule(setWaf("7", "blocking"))}},
+				Firewalls:           []contracts.FirewallManifest{{Name: "other", RulesEngine: rule(setWaf("storefront-waf", "blocking"))}},
 				WorkloadDeployments: deployment("fw"),
 			},
 		},
@@ -89,11 +141,11 @@ func TestValidateReferences(t *testing.T) {
 			manifest: contracts.ManifestV4{WorkloadDeployments: deployment("4321")},
 		},
 		{
-			name: "set_waf without a numeric waf_id",
+			name: "set_waf names a WAF nobody declares",
 			manifest: contracts.ManifestV4{
 				Firewalls: []contracts.FirewallManifest{{Name: "fw", RulesEngine: rule(setWaf("storefront-waf", "blocking"))}},
 			},
-			wantErr: "set_waf requires integer 'waf_id' attribute",
+			wantErr: `references WAF "storefront-waf"`,
 		},
 		{
 			name:     "Deployment names a Firewall nobody declares",
@@ -203,8 +255,8 @@ func TestApplyWAFs(t *testing.T) {
 		if len(conf.WAFs) != 1 || conf.WAFs[0].Id != 7 {
 			t.Errorf("azion.json WAFs = %+v, want the created one with id 7", conf.WAFs)
 		}
-		if rc.WAFIds["storefront-waf"] != 7 {
-			t.Errorf("tracked WAF id = %d, want 7", rc.WAFIds["storefront-waf"])
+		if id, ok := rc.wafLookup("storefront-waf"); !ok || id != 7 {
+			t.Errorf("wafLookup = %d, %v; want 7, true", id, ok)
 		}
 	})
 
