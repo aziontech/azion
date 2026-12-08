@@ -3,6 +3,7 @@ package dnszone
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/MakeNowJust/heredoc"
 
@@ -77,12 +78,19 @@ func PrintTable(cmd *cobra.Command, f *cmdutil.Factory, opts *contracts.ListOpti
 	listOut.Out = f.IOStreams.Out
 	listOut.Flags = f.Flags
 
+	if opts.Details {
+		listOut.Columns = append(listOut.Columns, "NAMESERVERS", "PRODUCT VERSION")
+	}
+
 	for _, v := range response.GetResults() {
 		ln := []string{
 			fmt.Sprintf("%d", v.GetId()),
 			v.GetName(),
 			v.GetDomain(),
 			fmt.Sprintf("%t", v.GetActive()),
+		}
+		if opts.Details {
+			ln = append(ln, strings.Join(v.GetNameservers(), ", "), v.GetProductVersion())
 		}
 		listOut.Lines = append(listOut.Lines, ln)
 	}

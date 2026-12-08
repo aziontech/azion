@@ -29,6 +29,7 @@ func TestList(t *testing.T) {
 		_, err := cmd.ExecuteC()
 		require.NoError(t, err)
 		assert.Contains(t, stdout.String(), "ID")
+		assert.NotContains(t, stdout.String(), "NAMESERVERS")
 		assert.Contains(t, stdout.String(), "1111")
 		assert.Contains(t, stdout.String(), "my zone")
 		assert.Contains(t, stdout.String(), "example.com")
@@ -57,12 +58,16 @@ func TestList(t *testing.T) {
 			httpmock.JSONFromFile("./fixtures/response.json"),
 		)
 
-		f, _, _ := testutils.NewFactory(mock)
+		f, stdout, _ := testutils.NewFactory(mock)
 		cmd := NewCmd(f)
 		cmd.SetArgs([]string{"--details"})
 
 		_, err := cmd.ExecuteC()
 		require.NoError(t, err)
+		assert.Contains(t, stdout.String(), "NAMESERVERS")
+		assert.Contains(t, stdout.String(), "PRODUCT VERSION")
+		assert.Contains(t, stdout.String(), "ns1.aziondns.net, ns2.aziondns.com")
+		assert.Contains(t, stdout.String(), "1.0")
 	})
 
 	t.Run("not found", func(t *testing.T) {

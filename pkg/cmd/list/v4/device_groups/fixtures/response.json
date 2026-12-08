@@ -1,0 +1,14 @@
+{
+  "count": 1,
+  "total_pages": 1,
+  "page": 1,
+  "page_size": 10,
+  "results": [
+    {
+      "id": 1111,
+      "name": "mobile",
+      "user_agent": "(Mobile|Android)",
+      "created_at": "2026-01-02T03:04:05Z"
+    }
+  ]
+}
