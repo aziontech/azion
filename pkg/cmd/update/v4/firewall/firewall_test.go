@@ -3,6 +3,8 @@ package firewall
 import (
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/aziontech/azion-cli/pkg/logger"
@@ -139,5 +141,51 @@ func TestUpdate(t *testing.T) {
 			return
 		}
 		t.Fatalf("Error: %q", err)
+	})
+
+	t.Run("update with file reads id from file", func(t *testing.T) {
+		mock := &httpmock.Registry{}
+
+		mock.Register(
+			httpmock.REST("PATCH", "workspace/firewalls/4242"),
+			httpmock.JSONFromFile("./fixtures/response.json"),
+		)
+
+		f, stdout, _ := testutils.NewFactory(mock)
+
+		cmd := NewCmd(f)
+
+		path := filepath.Join(t.TempDir(), "update.json")
+		require.NoError(t, os.WriteFile(path, []byte(`{"id": 4242, "name": "From File"}`), 0600))
+
+		cmd.SetArgs([]string{"--file", path})
+
+		err := cmd.Execute()
+
+		require.NoError(t, err)
+		require.Equal(t, fmt.Sprintf(msg.UpdateOutputSuccess, 0), stdout.String())
+	})
+
+	t.Run("id flag takes precedence over id from file", func(t *testing.T) {
+		mock := &httpmock.Registry{}
+
+		mock.Register(
+			httpmock.REST("PATCH", "workspace/firewalls/1337"),
+			httpmock.JSONFromFile("./fixtures/response.json"),
+		)
+
+		f, stdout, _ := testutils.NewFactory(mock)
+
+		cmd := NewCmd(f)
+
+		path := filepath.Join(t.TempDir(), "update.json")
+		require.NoError(t, os.WriteFile(path, []byte(`{"id": 4242, "name": "From File"}`), 0600))
+
+		cmd.SetArgs([]string{"--firewall-id", "1337", "--file", path})
+
+		err := cmd.Execute()
+
+		require.NoError(t, err)
+		require.Equal(t, fmt.Sprintf(msg.UpdateOutputSuccess, 0), stdout.String())
 	})
 }

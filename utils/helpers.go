@@ -21,7 +21,6 @@ import (
 	"github.com/AlecAivazis/survey/v2"
 	"github.com/AlecAivazis/survey/v2/terminal"
 
-	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/contracts"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/tidwall/gjson"
@@ -833,6 +832,20 @@ func LogAndRewindBodyV4(httpResp *http.Response) (string, error) {
 // FlagINUnmarshalFileJSON
 // request interface{} always as a pointer
 func FlagFileUnmarshalJSON(path string, request interface{}) error {
+	return FlagFileUnmarshalJSONWithExtras(path, request)
+}
+
+// FileID captures the "id" field of a JSON file passed through --file, so
+// commands can use it when the ID flag was not informed.
+type FileID struct {
+	ID *int64 `json:"id"`
+}
+
+// FlagFileUnmarshalJSONWithExtras reads the file in path ("-" for stdin) once
+// and unmarshals it into request and into each of the extras, which lets
+// callers pick up fields that are not part of the request body, such as the
+// resource ID.
+func FlagFileUnmarshalJSONWithExtras(path string, request interface{}, extras ...interface{}) error {
 	var (
 		file *os.File
 		err  error
@@ -848,7 +861,17 @@ func FlagFileUnmarshalJSON(path string, request interface{}) error {
 		defer file.Close()
 	}
 
-	return cmdutil.UnmarshallJsonFromReader(file, &request)
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return err
+	}
+
+	for _, target := range append([]interface{}{request}, extras...) {
+		if err := json.Unmarshal(data, target); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type Prompter interface {
