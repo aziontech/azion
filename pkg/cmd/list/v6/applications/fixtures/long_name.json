@@ -1,0 +1,24 @@
+{
+  "count": 1,
+  "total_pages": 1,
+  "page": 1,
+  "page_size": 50,
+  "results": [
+  {
+    "id": 1694434702,
+    "name": "an-application-name-longer-than-thirty-bytes",
+    "last_editor": "someone@azion.com",
+    "last_modified": "2026-11-23T15:00:39Z",
+    "modules": {
+      "cache": { "enabled": true },
+      "functions": { "enabled": true },
+      "application_accelerator": { "enabled": false },
+      "image_processor": { "enabled": false }
+    },
+    "debug": false,
+    "product_version": "1.0",
+    "version_id": "A32XCE2E",
+    "version_state": "draft"
+  }
+  ]
+}
