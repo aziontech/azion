@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 
 	sdk "github.com/aziontech/azionapi-v4-go-sdk-dev/storage-api"
@@ -66,6 +67,14 @@ func (c *Client) DeleteBucket(ctx context.Context, name string) error {
 			errBody, err = utils.LogAndRewindBodyV4(httpResp)
 			if err != nil {
 				return err
+			}
+			if httpResp.StatusCode == http.StatusConflict {
+				// errBody is a summary; the references are only in the raw
+				// body, which LogAndRewindBodyV4 leaves readable.
+				raw, _ := io.ReadAll(httpResp.Body)
+				if refErr := parseBucketReferenced(name, string(raw)); refErr != nil {
+					return refErr
+				}
 			}
 		}
 		return utils.ErrorPerStatusCodeV4(errBody, httpResp, err)
