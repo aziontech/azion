@@ -69,7 +69,7 @@ func NewCobraCmd(delete *DeleteCmd) *cobra.Command {
 	}
 
 	cmd.Flags().Int64Var(&application_id, "application-id", 0, msg.FlagId)
-	cmd.Flags().Bool("cascade", true, msg.CascadeFlag)
+	cmd.Flags().Bool("cascade", false, msg.CascadeFlag)
 	cmd.Flags().BoolP("help", "h", false, msg.HelpFlag)
 	cmd.Flags().StringVar(&delete.ProjectConf, "config-dir", "azion", msg.CONFDIRFLAG)
 
@@ -79,12 +79,12 @@ func NewCobraCmd(delete *DeleteCmd) *cobra.Command {
 func (del *DeleteCmd) run(cmd *cobra.Command, application_id int64) error {
 	ctx := context.Background()
 
-	if cmd.Flags().Changed("cascade") {
-		err := del.Cascade(ctx, del)
-		if err != nil {
-			return err
-		}
-		return nil
+	cascade, err := cmd.Flags().GetBool("cascade")
+	if err != nil {
+		return err
+	}
+	if cascade {
+		return del.Cascade(ctx, del)
 	}
 
 	if !cmd.Flags().Changed("application-id") {
@@ -104,7 +104,7 @@ func (del *DeleteCmd) run(cmd *cobra.Command, application_id int64) error {
 
 	client := app.NewClient(del.f.HttpClient, del.f.Config.GetString("api_url"), del.f.Config.GetString("token"))
 
-	err := client.Delete(ctx, application_id)
+	err = client.Delete(ctx, application_id)
 	if err != nil {
 		return fmt.Errorf(msg.ErrorFailToDeleteApplication.Error(), err)
 	}

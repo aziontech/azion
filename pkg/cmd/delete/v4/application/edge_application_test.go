@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -251,4 +252,52 @@ func TestUpdateAzionJson(t *testing.T) {
 		err = updateAzionJson(del)
 		require.NoError(t, err)
 	})
+}
+
+func TestCascadeFlagValue(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	tests := []struct {
+		name        string
+		args        []string
+		wantCascade bool
+	}{
+		{name: "no cascade flag", args: []string{"--application-id", "1234"}},
+		{name: "cascade set to false", args: []string{"--application-id", "1234", "--cascade=false"}},
+		{name: "cascade", args: []string{"--cascade"}, wantCascade: true},
+		{name: "cascade set to true", args: []string{"--cascade=true"}, wantCascade: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mock := &httpmock.Registry{}
+			if !tt.wantCascade {
+				mock.Register(
+					httpmock.REST("DELETE", "workspace/applications/1234"),
+					httpmock.StatusStringResponse(204, ""),
+				)
+			}
+
+			f, stdout, _ := testutils.NewFactory(mock)
+
+			cascaded := false
+			del := NewDeleteCmd(f)
+			del.Cascade = func(ctx context.Context, del *DeleteCmd) error {
+				cascaded = true
+				return nil
+			}
+
+			cmd := NewCobraCmd(del)
+			cmd.SetArgs(tt.args)
+
+			_, err := cmd.ExecuteC()
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantCascade, cascaded)
+			if !tt.wantCascade {
+				// only the application itself was deleted
+				mock.Verify(t)
+				assert.Equal(t, fmt.Sprintf(msg.OutputSuccess, 1234), stdout.String())
+			}
+		})
+	}
 }
