@@ -1,11 +1,11 @@
-package cells
+package function
 
 import (
 	"fmt"
 	"time"
 
 	"github.com/MakeNowJust/heredoc"
-	msg "github.com/aziontech/azion-cli/messages/logs/cells"
+	msg "github.com/aziontech/azion-cli/messages/logs/function"
 	"github.com/aziontech/azion-cli/pkg/api/graphql/cells"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/logger"
@@ -43,12 +43,18 @@ func NewCobraCmd(logs *LogsCmd) *cobra.Command {
 		Long:          msg.LongDescription,
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		// "cells" is the command's former name, kept so existing scripts keep working.
+		// It is not shown in any help text. TODO: drop this alias in the next major release.
+		Aliases: []string{msg.DeprecatedAlias},
 		Example: heredoc.Doc(`
-		$ azion logs cells
-		$ azion logs cells --tail
-		$ azion logs cells --function-id 1234 --limit 10
+		$ azion logs function
+		$ azion logs function --tail
+		$ azion logs function --function-id 1234 --limit 10
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.CalledAs() == msg.DeprecatedAlias {
+				logger.FInfo(logs.Io.IOStreams.Err, msg.DeprecatedAliasWarning)
+			}
 			err := printLogs(logs, cmd)
 			if err != nil {
 				return err
