@@ -57,6 +57,8 @@ jobs:
           AZION_SSO: ${{ secrets.AZION_SSO_STAGE }}
           STORAGE_API: ${{ secrets.STORAGE_API_STAGE }}
           STORAGE_API_V6: ${{ secrets.STORAGE_API_V6_STAGE }}
+          S3_REGION_STAGE: ${{ secrets.S3_REGION_STAGE }}
+          S3_HOST_STAGE: ${{ secrets.S3_HOST_STAGE }}
           CONSOLE_URL: ${{ secrets.CONSOLE_STAGE }}
           AZION_API_V4: ${{ secrets.AZION_API_V4_STAGE }}
           AZION_API_V6: ${{ secrets.AZION_API_V6_STAGE }}
@@ -69,6 +71,8 @@ jobs:
           AZION_SSO: ${{ secrets.AZION_SSO_STAGE }}
           STORAGE_API: ${{ secrets.STORAGE_API_STAGE }}
           STORAGE_API_V6: ${{ secrets.STORAGE_API_V6_STAGE }}
+          S3_REGION_STAGE: ${{ secrets.S3_REGION_STAGE }}
+          S3_HOST_STAGE: ${{ secrets.S3_HOST_STAGE }}
           CONSOLE_URL: ${{ secrets.CONSOLE_STAGE }} 
           AZION_API_V4: ${{ secrets.AZION_API_V4_STAGE }}
           AZION_API_V6: ${{ secrets.AZION_API_V6_STAGE }}

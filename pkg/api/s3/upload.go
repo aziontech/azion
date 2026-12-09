@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -11,15 +12,11 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	msg "github.com/aziontech/azion-cli/messages/deploy"
+	"github.com/aziontech/azion-cli/pkg/constants"
 	"github.com/aziontech/azion-cli/pkg/contracts"
 	"github.com/aziontech/azion-cli/pkg/logger"
 
 	"go.uber.org/zap"
-)
-
-const (
-	region   = "us-east"
-	endpoint = "https://s3.us-east-005.azionstorage.net"
 )
 
 type CustomEndpointResolver struct {
@@ -35,14 +32,31 @@ func (e *CustomEndpointResolver) ResolveEndpoint(service, region string) (aws.En
 	}, nil
 }
 
+// isValidEndpoint reports whether endpoint is an HTTPS URL with a host and
+// no embedded credentials, so signed uploads are never sent in plaintext.
+func isValidEndpoint(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return false
+	}
+	return u.Scheme == "https" && u.Hostname() != "" && u.User == nil
+}
+
 func New(s3AccessKey, s3SecretKey string) (aws.Config, error) {
+	if constants.S3Region == "" || constants.S3Endpoint == "" {
+		return aws.Config{}, msg.ErrorS3ConfigMissing
+	}
+	if !isValidEndpoint(constants.S3Endpoint) {
+		return aws.Config{}, msg.ErrorS3EndpointInvalid
+	}
+
 	endpointResolver := &CustomEndpointResolver{
-		URL:           endpoint,
-		SigningRegion: region,
+		URL:           constants.S3Endpoint,
+		SigningRegion: constants.S3Region,
 	}
 
 	cfg, err := config.LoadDefaultConfig(context.TODO(),
-		config.WithRegion(region),
+		config.WithRegion(constants.S3Region),
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(s3AccessKey, s3SecretKey, "")),
 		config.WithEndpointResolver(endpointResolver), // nolint
 	)
