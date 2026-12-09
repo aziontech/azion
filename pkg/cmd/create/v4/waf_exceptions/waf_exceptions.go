@@ -12,6 +12,7 @@ import (
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/pkg/output"
 
+	api "github.com/aziontech/azion-cli/pkg/api/waf_exceptions"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/registry"
 	"github.com/aziontech/azion-cli/utils"
@@ -30,6 +31,9 @@ type Fields struct {
 	WafID      int64
 }
 
+// askInput prompts for a value the flags did not give; tests replace it.
+var askInput = utils.AskInput
+
 func NewCmd(f *cmdutil.Factory) *cobra.Command {
 	fields := &Fields{}
 
@@ -40,13 +44,14 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
-		$ azion create waf-exceptions --name "My Exception" --waf-id 1234
-		$ azion create waf-exceptions --name "My Exception" --waf-id 1234 --rule-id 1000
+		$ azion create waf-exceptions
+		$ azion create waf-exceptions --name "My Exception" --waf-id 1234 --conditions '[{"match":"any_url"}]'
+		$ azion create waf-exceptions --name "My Exception" --waf-id 1234 --rule-id 1000 --conditions '[{"match":"specific_query_string_name","name":"q"}]'
 		$ azion create waf-exceptions --file "create.json" --waf-id 1234
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !cmd.Flags().Changed("waf-id") {
-				answer, err := utils.AskInput(msg.AskInputWafID)
+				answer, err := askInput(msg.AskInputWafID)
 				if err != nil {
 					return err
 				}
@@ -69,14 +74,31 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				}
 			} else {
 				if !cmd.Flags().Changed("name") {
-					answer, err := utils.AskInput(msg.AskInputName)
+					answer, err := askInput(msg.AskInputName)
 					if err != nil {
 						return err
 					}
 					fields.Name = answer
 				}
 
-				request = *sdk.NewWAFRuleRequest(fields.Name, []sdk.WAFExceptionConditionRequest{})
+				if !cmd.Flags().Changed("conditions") {
+					answer, err := askInput(msg.AskInputConditions)
+					if err != nil {
+						return err
+					}
+					fields.Conditions = answer
+				}
+
+				conditions, err := api.ParseConditions(fields.Conditions)
+				if err != nil {
+					logger.Debug("Error while parsing conditions", zap.Error(err))
+					return fmt.Errorf("%w: %s", msg.ErrorConditionsFlag, err.Error())
+				}
+				if len(conditions) == 0 {
+					return msg.ErrorConditionsRequired
+				}
+
+				request = *sdk.NewWAFRuleRequest(fields.Name, conditions)
 
 				if cmd.Flags().Changed("rule-id") {
 					request.SetRuleId(fields.RuleID)

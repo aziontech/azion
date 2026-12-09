@@ -12,6 +12,7 @@ import (
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/pkg/output"
 
+	api "github.com/aziontech/azion-cli/pkg/api/waf_exceptions"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/registry"
 	"github.com/aziontech/azion-cli/utils"
@@ -43,6 +44,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 		Example: heredoc.Doc(`
 		$ azion update waf-exceptions --waf-id 1234 --exception-id 4321 --name "My Exception"
 		$ azion update waf-exceptions --waf-id 1234 --exception-id 4321 --name "My Exception" --active true
+		$ azion update waf-exceptions --waf-id 1234 --exception-id 4321 --conditions '[{"match":"any_url"}]'
 		$ azion update waf-exceptions --waf-id 1234 --exception-id 4321 --file "update.json"
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -94,6 +96,15 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 
 				if cmd.Flags().Changed("path") {
 					request.SetPath(fields.Path)
+				}
+
+				if cmd.Flags().Changed("conditions") {
+					conditions, err := api.ParseConditions(fields.Conditions)
+					if err != nil {
+						logger.Debug("Error while parsing conditions flag", zap.Error(err))
+						return fmt.Errorf("%w: %s", msg.ErrorConditionsFlag, err.Error())
+					}
+					request.SetConditions(conditions)
 				}
 
 				if cmd.Flags().Changed("operator") {
