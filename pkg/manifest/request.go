@@ -79,7 +79,11 @@ func transformWorkloadRequestUpdate(createRequest contracts.WorkloadManifest) *a
 	return request
 }
 
-func transformWorkloadDeploymentRequestUpdate(updateRequest contracts.WorkloadDeployment, conf *contracts.AzionApplicationOptions) edgesdk.PatchedWorkloadDeploymentRequest {
+// transformWorkloadDeploymentRequestUpdate builds the PATCH body of a Deployment.
+// firewallID is the Firewall the manifest declares for it, already resolved to
+// an id; zero means the manifest declares none, and the field is then left out
+// so that a Firewall attached outside of the manifest is not detached.
+func transformWorkloadDeploymentRequestUpdate(updateRequest contracts.WorkloadDeployment, conf *contracts.AzionApplicationOptions, firewallID int64) edgesdk.PatchedWorkloadDeploymentRequest {
 	request := edgesdk.PatchedWorkloadDeploymentRequest{}
 
 	if updateRequest.Name != "" {
@@ -98,13 +102,16 @@ func transformWorkloadDeploymentRequestUpdate(updateRequest contracts.WorkloadDe
 	}
 
 	attributes.SetApplication(conf.Application.ID)
+	if firewallID > 0 {
+		attributes.SetFirewall(firewallID)
+	}
 	strategy.SetAttributes(attributes)
 	request.SetStrategy(strategy)
 
 	return request
 }
 
-func transformWorkloadDeploymentRequestCreate(createRequest contracts.WorkloadDeployment, conf *contracts.AzionApplicationOptions) edgesdk.WorkloadDeploymentRequest {
+func transformWorkloadDeploymentRequestCreate(createRequest contracts.WorkloadDeployment, conf *contracts.AzionApplicationOptions, firewallID int64) edgesdk.WorkloadDeploymentRequest {
 	request := edgesdk.WorkloadDeploymentRequest{}
 
 	if createRequest.Name != "" {
@@ -122,6 +129,9 @@ func transformWorkloadDeploymentRequestCreate(createRequest contracts.WorkloadDe
 	}
 
 	attributes.SetApplication(conf.Application.ID)
+	if firewallID > 0 {
+		attributes.SetFirewall(firewallID)
+	}
 	strategy.SetAttributes(attributes)
 	request.SetStrategy(strategy)
 

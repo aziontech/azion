@@ -159,6 +159,15 @@ func (cmd *ApplyCmd) Run(fields *Fields) error {
 		cmd.WriteAzionJsonContent,
 	)
 
+	// A resource renamed after a name clash is renamed in this file too.
+	rc.ConfigFile = interpreter.ConfigFile
+
+	// Checked before the first API call, so that a reference that cannot be
+	// resolved fails the run without leaving half of the resources created.
+	if err := rc.ValidateReferences(); err != nil {
+		return err
+	}
+
 	resourceCount := 0
 
 	if len(manifestStructure.Storage) > 0 {
@@ -210,6 +219,22 @@ func (cmd *ApplyCmd) Run(fields *Fields) error {
 		}
 	}
 
+	// WAFs and Firewalls come before the Workload Deployments: a Deployment is
+	// created pointing at its Firewall, and a Firewall rule at its WAF.
+	if len(manifestStructure.WAFs) > 0 {
+		if err := rc.ApplyWAFs(manifestStructure.WAFs); err != nil {
+			return err
+		}
+		resourceCount++
+	}
+
+	if len(manifestStructure.Firewalls) > 0 {
+		if err := rc.ApplyFirewalls(manifestStructure.Firewalls); err != nil {
+			return err
+		}
+		resourceCount++
+	}
+
 	if len(manifestStructure.Workloads) > 0 {
 		if err := rc.ApplyWorkloads(manifestStructure.Workloads); err != nil {
 			return err
@@ -219,13 +244,6 @@ func (cmd *ApplyCmd) Run(fields *Fields) error {
 
 	if len(manifestStructure.WorkloadDeployments) > 0 {
 		if err := rc.ApplyWorkloadDeployments(manifestStructure.WorkloadDeployments); err != nil {
-			return err
-		}
-		resourceCount++
-	}
-
-	if len(manifestStructure.Firewalls) > 0 {
-		if err := rc.ApplyFirewalls(manifestStructure.Firewalls); err != nil {
 			return err
 		}
 		resourceCount++

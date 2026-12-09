@@ -66,13 +66,14 @@ func TestV4PipelineSelection(t *testing.T) {
 				Workloads:           []contracts.WorkloadManifest{{}},
 				WorkloadDeployments: []contracts.WorkloadDeployment{{}},
 				Firewalls:           []contracts.FirewallManifest{{}},
+				WAFs:                []contracts.WAFManifest{{}},
 				Purge:               []contracts.PurgeManifest{{}},
 			},
 			want: []string{
 				"ManifestFunctions", "ManifestFunctionInstances", "ManifestEdgeApplication",
 				"ManifestCacheSettings", "ManifestConnectors", "ManifestRulesEngine",
-				"ManifestWorkloads", "ManifestWorkloadDeployments", "ManifestFirewalls",
-				"ManifestPurge", cleanup,
+				"ManifestWAFs", "ManifestFirewalls", "ManifestWorkloads",
+				"ManifestWorkloadDeployments", "ManifestPurge", cleanup,
 			},
 		},
 		{
@@ -117,8 +118,8 @@ func TestV4PipelineSelection(t *testing.T) {
 				Purge:               []contracts.PurgeManifest{{}},
 			},
 			want: []string{
-				"ManifestFunctions", "ManifestWorkloads", "ManifestWorkloadDeployments",
-				"ManifestFirewalls", "ManifestPurge", cleanup,
+				"ManifestFunctions", "ManifestFirewalls", "ManifestWorkloads",
+				"ManifestWorkloadDeployments", "ManifestPurge", cleanup,
 			},
 		},
 		{

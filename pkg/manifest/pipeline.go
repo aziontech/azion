@@ -106,6 +106,25 @@ func (V4Pipeline) Steps() []pipeline.Step[ResourceContext] {
 			},
 		},
 		{
+			// WAFs and Firewalls come before the Workload Deployments: a
+			// Deployment is created pointing at its Firewall, and a Firewall
+			// rule at its WAF, so each one needs the other's id to exist.
+			//
+			// WAFs have no entry in the timing summary.
+			Name:    "ManifestWAFs",
+			Applies: func(rc *ResourceContext) bool { return len(rc.Manifest.WAFs) > 0 },
+			Run: func(_ context.Context, rc *ResourceContext) error {
+				return rc.ApplyWAFs(rc.Manifest.WAFs)
+			},
+		},
+		{
+			Name:    "ManifestFirewalls",
+			Applies: func(rc *ResourceContext) bool { return len(rc.Manifest.Firewalls) > 0 },
+			Run: func(_ context.Context, rc *ResourceContext) error {
+				return rc.ApplyFirewalls(rc.Manifest.Firewalls)
+			},
+		},
+		{
 			Name:    "ManifestWorkloads",
 			Applies: func(rc *ResourceContext) bool { return len(rc.Manifest.Workloads) > 0 },
 			Run: func(_ context.Context, rc *ResourceContext) error {
@@ -117,13 +136,6 @@ func (V4Pipeline) Steps() []pipeline.Step[ResourceContext] {
 			Applies: func(rc *ResourceContext) bool { return len(rc.Manifest.WorkloadDeployments) > 0 },
 			Run: func(_ context.Context, rc *ResourceContext) error {
 				return rc.ApplyWorkloadDeployments(rc.Manifest.WorkloadDeployments)
-			},
-		},
-		{
-			Name:    "ManifestFirewalls",
-			Applies: func(rc *ResourceContext) bool { return len(rc.Manifest.Firewalls) > 0 },
-			Run: func(_ context.Context, rc *ResourceContext) error {
-				return rc.ApplyFirewalls(rc.Manifest.Firewalls)
 			},
 		},
 		{
