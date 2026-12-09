@@ -19,8 +19,8 @@ var (
 	currentMajor       = 1
 	installBundler     = "npx --yes %s @aziontech/bundler%s %s"
 	installVulcanV3    = "npx --yes %s edge-functions%s %s"
-	firstTimeExecuting = "@1.3.2"
-	versionVulcan      = "@1.3.2"
+	firstTimeExecuting = "@1.4.0"
+	versionVulcan      = "@1.4.0"
 	releaseChannel     = ""
 	StagePkgURL        = "https://pkg.pr.new/aziontech/bundler/@aziontech/bundler@main"
 )

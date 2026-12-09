@@ -10,6 +10,8 @@ const (
 	ERROR_DELETE_OBJECT   = "Failed to delete the Object: %s. Check your settings and try again. If the error persists, contact Azion support."
 	ERROR_DESCRIBE_OBJECT = "Failed to describe the object: %s. Check your settings and try again. If the error persists, contact Azion support."
 	ERROR_NO_EMPTY_BUCKET = "Unable to delete a non-empty bucket. Additionally, objects deleted within the last 24 hours are also taken into consideration"
+
+	ERROR_BUCKET_REFERENCED = "Bucket %s cannot be deleted because other resources still use it: %s. Delete or update those resources first, then try again"
 )
 
 // Used only by the v6 command tree.
