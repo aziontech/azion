@@ -97,11 +97,18 @@ func PrintTable(cmd *cobra.Command, f *cmdutil.Factory, opts *contracts.ListOpti
 	listOut.Out = f.IOStreams.Out
 	listOut.Flags = f.Flags
 
+	if opts.Details {
+		listOut.Columns = append(listOut.Columns, "CREATED AT")
+	}
+
 	for _, v := range response.GetResults() {
 		ln := []string{
 			fmt.Sprintf("%d", v.GetId()),
 			v.GetName(),
 			v.GetUserAgent(),
+		}
+		if opts.Details {
+			ln = append(ln, v.GetCreatedAt().String())
 		}
 		listOut.Lines = append(listOut.Lines, ln)
 	}

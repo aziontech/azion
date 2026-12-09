@@ -19,7 +19,7 @@ func (c *Client) ListDataSources(ctx context.Context, opts *contracts.ListOption
 		Ordering(opts.OrderBy).
 		Page(opts.Page).
 		PageSize(opts.PageSize).
-		Search(opts.Sort).
+		Search(opts.Filter).
 		Execute()
 
 	if err != nil {

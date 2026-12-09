@@ -20,7 +20,8 @@ func (c *Client) List(ctx context.Context, opts *contracts.ListOptions, firewall
 	req := c.apiClient.FirewallsRulesEngineAPI.
 		ListFirewallRules(ctx, firewallID).
 		Page(opts.Page).
-		PageSize(opts.PageSize)
+		PageSize(opts.PageSize).
+		Search(opts.Filter)
 	resp, httpResp, err := req.Execute()
 
 	if err != nil {

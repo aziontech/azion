@@ -12,10 +12,11 @@ var (
 	DeleteOutputSuccess    = "Function %d was successfully deleted"
 	DeleteHelpFlag         = "Displays more information about the delete function command"
 	//describe cmd
-	DescribeShortDescription = "Returns the function data"
-	DescribeLongDescription  = "Displays information about the function via a given ID to show the function’s attributes in detail"
-	DescribeFlagWithCode     = "Displays the function's code; disabled by default"
-	DescribeHelpFlag         = "Displays more information about the describe function command"
+	DescribeShortDescription  = "Returns the function data"
+	DescribeLongDescription   = "Displays information about the function via a given ID to show the function’s attributes in detail"
+	DescribeFlagWithCode      = "Displays the function's code; disabled by default"
+	DescribeVendorCodeWarning = "Warning: this function is provided by a vendor (%s); functions from vendors cannot have their code exposed"
+	DescribeHelpFlag          = "Displays more information about the describe function command"
 	//list cmd
 	ListShortDescription = "Displays your account's functions"
 	ListLongDescription  = "Displays all functions in the user account’s functions library"

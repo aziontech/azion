@@ -54,7 +54,9 @@ func (c *DescribeOutput) Output() {
 		if field.CanInterface() {
 			fieldValue := field.Interface()
 
-			if reflect.TypeOf(fieldValue).Kind() == reflect.Ptr {
+			if fieldValue == nil {
+				// nil interface field (e.g. an omitted free-form JSON value); printed as null
+			} else if reflect.TypeOf(fieldValue).Kind() == reflect.Ptr {
 				ptrValue := reflect.ValueOf(fieldValue)
 				if !ptrValue.IsNil() {
 					dereferencedValue = ptrValue.Elem().Interface()

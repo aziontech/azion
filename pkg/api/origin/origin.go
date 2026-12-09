@@ -92,6 +92,7 @@ func (c *Client) ListOrigins(ctx context.Context, opts *contracts.ListOptions, e
 		EdgeApplicationsEdgeApplicationIdOriginsGet(ctx, edgeApplicationID).
 		PageSize(opts.PageSize).
 		Page(opts.Page).
+		Filter(opts.Filter).
 		Sort(opts.Sort).
 		OrderBy(opts.OrderBy).
 		Execute()
