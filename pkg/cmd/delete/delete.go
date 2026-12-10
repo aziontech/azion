@@ -34,8 +34,6 @@ import (
 	v4Waf "github.com/aziontech/azion-cli/pkg/cmd/delete/v4/waf"
 	v4WafExceptions "github.com/aziontech/azion-cli/pkg/cmd/delete/v4/waf_exceptions"
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/delete/v4/workloads"
-	v6Application "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/application"
-	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/storage"
 	variables "github.com/aziontech/azion-cli/pkg/cmd/delete/variables"
 	"github.com/aziontech/azion-cli/pkg/cmdregistry"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
@@ -81,8 +79,8 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V4Only(v4DnsRecord.NewCmd),
 	cmdregistry.V3V4(variables.NewCmd),
 	cmdregistry.V4Only(v4Storage.NewCmd),
-	cmdregistry.V6Only(v6Application.NewCmd),
-	cmdregistry.V6Only(v6Storage.NewCmd),
+	// cmdregistry.V6Only(v6Application.NewCmd),
+	// cmdregistry.V6Only(v6Storage.NewCmd),
 	cmdregistry.V4Only(v4Connector.NewCmd),
 	cmdregistry.V4Only(v4CustomPages.NewCmd),
 	cmdregistry.V4Only(v4DataStream.NewCmd),
@@ -111,10 +109,10 @@ var children = []cmdregistry.Entry{
 var examples = map[apiversion.Version]string{
 	apiversion.V6: `
 		$ azion delete --help
-		$ azion delete application -h
-		$ azion delete profile -h
-		$ azion delete storage bucket -h
-		$ azion delete storage object -h
+		// $ azion delete application -h
+		// $ azion delete profile -h
+		// $ azion delete storage bucket -h
+		// $ azion delete storage object -h
         `,
 	apiversion.V4: `
 		$ azion delete --help

@@ -24,12 +24,14 @@ import (
 	v4DigitalCertificate "github.com/aziontech/azion-cli/pkg/cmd/create/v4/digital_certificate"
 	v4DnsRecord "github.com/aziontech/azion-cli/pkg/cmd/create/v4/dns_record"
 	v4DnsZone "github.com/aziontech/azion-cli/pkg/cmd/create/v4/dns_zone"
+
 	// v4Domain "github.com/aziontech/azion-cli/pkg/cmd/create/v4/domain"
 	v4Firewall "github.com/aziontech/azion-cli/pkg/cmd/create/v4/firewall"
 	v4FirewallInstance "github.com/aziontech/azion-cli/pkg/cmd/create/v4/firewall_instance"
 	v4FirewallRules "github.com/aziontech/azion-cli/pkg/cmd/create/v4/firewall_rules"
 	v4Function "github.com/aziontech/azion-cli/pkg/cmd/create/v4/function"
 	v4FunctionInstance "github.com/aziontech/azion-cli/pkg/cmd/create/v4/function_instance"
+
 	// v4Kv "github.com/aziontech/azion-cli/pkg/cmd/create/v4/kv"
 	v4NetworkList "github.com/aziontech/azion-cli/pkg/cmd/create/v4/network_list"
 	v4RulesEngine "github.com/aziontech/azion-cli/pkg/cmd/create/v4/rules_engine"
@@ -38,8 +40,6 @@ import (
 	v4WafExceptions "github.com/aziontech/azion-cli/pkg/cmd/create/v4/waf_exceptions"
 	v4WorkloadDeployment "github.com/aziontech/azion-cli/pkg/cmd/create/v4/workload_deployment"
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/create/v4/workloads"
-	v6Applications "github.com/aziontech/azion-cli/pkg/cmd/create/v6/applications"
-	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/create/v6/storage"
 	variables "github.com/aziontech/azion-cli/pkg/cmd/create/variables"
 	"github.com/aziontech/azion-cli/pkg/cmdregistry"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
@@ -84,8 +84,8 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V4Only(v4Function.NewCmd),
 	cmdregistry.V3V4(variables.NewCmd),
 	cmdregistry.V4Only(v4Storage.NewCmd),
-	cmdregistry.V6Only(v6Applications.NewCmd),
-	cmdregistry.V6Only(v6Storage.NewCmd),
+	// cmdregistry.V6Only(v6Applications.NewCmd),
+	// cmdregistry.V6Only(v6Storage.NewCmd),
 	cmdregistry.V4Only(v4Workloads.NewCmd),
 	cmdregistry.V4Only(v4WorkloadDeployment.NewCmd),
 	cmdregistry.V4Only(v4Connector.NewCmd),
@@ -119,10 +119,10 @@ var children = []cmdregistry.Entry{
 var examples = map[apiversion.Version]string{
 	apiversion.V6: `
 		$ azion create --help
-		$ azion create application -h
-		$ azion create profile -h
-		$ azion create storage bucket -h
-		$ azion create storage object -h
+		// $ azion create application -h
+		// $ azion create profile -h
+		// $ azion create storage bucket -h
+		// $ azion create storage object -h
         `,
 	apiversion.V4: `
 		$ azion create --help
