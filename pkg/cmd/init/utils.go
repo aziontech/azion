@@ -29,6 +29,38 @@ func (cmd *initCmd) askForInput(msg string, defaultIn string) (string, error) {
 	return userInput, nil
 }
 
+// selectOption resolves the preset or the template to use. The value of the
+// flag wins; without it the user is asked, unless --auto was sent, which never
+// prompts: it takes the only option there is or fails listing the options.
+func (cmd *initCmd) selectOption(flag, value, message string, options []string) (string, error) {
+	if value != "" {
+		for _, option := range options {
+			if strings.EqualFold(option, value) {
+				return option, nil
+			}
+		}
+		return "", fmt.Errorf(msg.ErrorInvalidOption.Error(), flag, value, strings.Join(options, ", "))
+	}
+
+	if cmd.auto {
+		if len(options) == 1 {
+			return options[0], nil
+		}
+		return "", fmt.Errorf(msg.ErrorAutoRequiresFlag.Error(), flag, strings.Join(options, ", "))
+	}
+
+	var answer string
+	prompt := &survey.Select{
+		Message:  message,
+		Options:  options,
+		PageSize: len(options),
+	}
+	if err := cmd.askOne(prompt, &answer); err != nil {
+		return "", err
+	}
+	return answer, nil
+}
+
 func (cmd *initCmd) selectVulcanTemplates(vul *vulcanPkg.VulcanPkg) error {
 	logger.Debug("Running bundler store init")
 	// checking if vulcan major is correct

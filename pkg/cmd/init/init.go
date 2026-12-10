@@ -42,6 +42,8 @@ const (
 type initCmd struct {
 	name                  string
 	preset                string
+	presetFlag            string
+	templateFlag          string
 	auto                  bool
 	sync                  bool
 	local                 bool
@@ -129,6 +131,8 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&init.name, "name", "", msg.FLAG_NAME)
 	cmd.Flags().StringVar(&init.packageManager, "package-manager", "", msg.FLAG_PACKAGE_MANAGE)
+	cmd.Flags().StringVar(&init.presetFlag, "preset", "", msg.FLAG_PRESET)
+	cmd.Flags().StringVar(&init.templateFlag, "template", "", msg.FLAG_TEMPLATE)
 	cmd.Flags().BoolVar(&init.auto, "auto", false, msg.FLAG_AUTO)
 	cmd.Flags().BoolVar(&init.sync, "sync", false, msg.FLAG_SYNC)
 	cmd.Flags().BoolVar(&init.local, "local", false, msg.FLAG_LOCAL)
@@ -147,8 +151,8 @@ func (cmd *initCmd) Run(c *cobra.Command, _ []string) error {
 
 	msgs := []string{}
 
-	// Checks for global --yes flag and that name flag was not sent
-	if cmd.f.GlobalFlagAll && cmd.name == "" {
+	// Checks for the --yes or --auto flag and that name flag was not sent
+	if (cmd.f.GlobalFlagAll || cmd.auto) && cmd.name == "" {
 		cmd.name = thoth.GenerateName()
 	} else {
 		// if name was not sent we ask for input, otherwise info.Name already has the value
@@ -192,14 +196,7 @@ func (cmd *initCmd) Run(c *cobra.Command, _ []string) error {
 		listTemplates[number] = value.Name
 	}
 
-	prompt := &survey.Select{
-		Message:  "Choose a preset:",
-		Options:  listTemplates,
-		PageSize: len(listTemplates),
-	}
-
-	var answer string
-	err = cmd.askOne(prompt, &answer)
+	answer, err := cmd.selectOption("preset", cmd.presetFlag, "Choose a preset:", listTemplates)
 	if err != nil {
 		return err
 	}
@@ -214,14 +211,7 @@ func (cmd *initCmd) Run(c *cobra.Command, _ []string) error {
 		templateOptionsMap[value.Name] = value
 	}
 
-	promptTemplate := &survey.Select{
-		Message:  "Choose a template:",
-		Options:  templateOptions,
-		PageSize: len(templateOptions),
-	}
-
-	var answerTemplate string
-	err = cmd.askOne(promptTemplate, &answerTemplate)
+	answerTemplate, err := cmd.selectOption("template", cmd.templateFlag, "Choose a template:", templateOptions)
 	if err != nil {
 		return err
 	}
@@ -367,7 +357,8 @@ func (cmd *initCmd) Run(c *cobra.Command, _ []string) error {
 
 func (cmd *initCmd) deps(c *cobra.Command, m string, msgs *[]string) error {
 	if !c.Flags().Changed("package-manager") {
-		if !utils.Confirm(cmd.f.GlobalFlagAll, m, true) {
+		// --auto never prompts and takes the default answer, which is yes
+		if !cmd.auto && !utils.Confirm(cmd.f.GlobalFlagAll, m, true) {
 			return nil
 		}
 

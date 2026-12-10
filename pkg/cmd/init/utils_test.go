@@ -477,3 +477,46 @@ func Test_initCmd_getVulcanInfo(t *testing.T) {
 		})
 	}
 }
+
+func Test_initCmd_selectOption(t *testing.T) {
+	options := []string{"Astro", "Next"}
+	noPrompt := func(survey.Prompt, interface{}, ...survey.AskOpt) error {
+		return errors.New("unexpected prompt")
+	}
+
+	tests := []struct {
+		name    string
+		auto    bool
+		value   string
+		options []string
+		askOne  func(p survey.Prompt, response interface{}, opts ...survey.AskOpt) error
+		want    string
+		wantErr bool
+	}{
+		{name: "flag value, case insensitive", value: "next", options: options, askOne: noPrompt, want: "Next"},
+		{name: "flag value not listed", value: "nope", options: options, askOne: noPrompt, wantErr: true},
+		{name: "auto with a single option", auto: true, options: []string{"Astro"}, askOne: noPrompt, want: "Astro"},
+		{name: "auto without the flag", auto: true, options: options, askOne: noPrompt, wantErr: true},
+		{
+			name:    "asks when not auto",
+			options: options,
+			askOne: func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
+				*response.(*string) = "Astro"
+				return nil
+			},
+			want: "Astro",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := &initCmd{auto: tt.auto, askOne: tt.askOne}
+			got, err := cmd.selectOption("preset", tt.value, "Choose a preset:", tt.options)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("selectOption() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("selectOption() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
