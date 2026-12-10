@@ -65,8 +65,8 @@ func TestUpdate(t *testing.T) {
 			},
 		},
 		{
-			name: "id flag takes precedence over id from file",
-			url:  "workspace/workloads/1337",
+			name: "id from file takes precedence over id flag",
+			url:  "workspace/workloads/4242",
 			args: func(t *testing.T) []string {
 				return []string{"--workload-id", "1337", "--file", writeFile(t, `{"id": 4242, "name": "From File"}`)}
 			},

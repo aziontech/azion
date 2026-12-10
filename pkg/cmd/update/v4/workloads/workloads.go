@@ -52,8 +52,9 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				}
 			}
 
-			// the workload-id flag takes precedence over the "id" informed in the file
-			if cmd.Flags().Changed("workload-id") {
+			// the "id" informed in the file keeps being the target, as it was before
+			// the flag was honored; the flag is used when the file has no id
+			if request.Id == 0 && cmd.Flags().Changed("workload-id") {
 				request.Id = fields.WorkloadId
 			} else if request.Id == 0 {
 				answer, err := utils.AskInput(msg.AskInputWorkloadID)
