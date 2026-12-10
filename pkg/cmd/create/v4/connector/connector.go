@@ -3,6 +3,7 @@ package connector
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/MakeNowJust/heredoc"
 	msg "github.com/aziontech/azion-cli/messages/connector"
@@ -12,7 +13,6 @@ import (
 	"github.com/aziontech/azion-cli/pkg/output"
 	"github.com/aziontech/azion-cli/pkg/registry"
 	"github.com/aziontech/azion-cli/utils"
-	sdk "github.com/aziontech/azionapi-v4-go-sdk-dev/azion-api"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.uber.org/zap"
@@ -36,19 +36,9 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
         $ azion create connector --file "create.json"
+        $ azion create connector --type http --file "create.json"
         `),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			request := api.NewCreateRequest()
-
-			if !cmd.Flags().Changed("type") {
-				answer, err := utils.AskInput("Enter the type of your Connector")
-				if err != nil {
-					logger.Debug("Error while parsing answer", zap.Error(err))
-					return utils.ErrorParseResponse
-				}
-				fields.Type = answer
-			}
-
 			if !cmd.Flags().Changed("file") {
 				answer, err := utils.AskInput("Enter the path of the json to create the Connector:")
 				if err != nil {
@@ -58,31 +48,34 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				fields.InPath = answer
 			}
 
-			switch fields.Type {
-			case "http":
-				httpStruct := sdk.ConnectorHTTPRequest{}
-				err := utils.FlagFileUnmarshalJSON(fields.InPath, &httpStruct)
+			data, err := utils.ReadFlagFile(fields.InPath)
+			if err != nil {
+				logger.Debug("Failed to read file", zap.Error(err))
+				return err
+			}
+
+			// the type flag takes precedence over the "type" informed in the file
+			if !cmd.Flags().Changed("type") {
+				fields.Type = api.TypeFromJSON(data)
+			}
+
+			if fields.Type == "" {
+				answer, err := utils.AskInput("Enter the type of your Connector")
 				if err != nil {
-					logger.Debug("Failed to unmarshal file", zap.Error(err))
-					return utils.ErrorUnmarshalReader
+					logger.Debug("Error while parsing answer", zap.Error(err))
+					return utils.ErrorParseResponse
 				}
-				request.ConnectorHTTPRequest = &httpStruct
-			case "storage":
-				storageStruct := sdk.ConnectorRequest{}
-				err := utils.FlagFileUnmarshalJSON(fields.InPath, &storageStruct)
-				if err != nil {
-					logger.Debug("Failed to unmarshal file", zap.Error(err))
-					return utils.ErrorUnmarshalReader
-				}
-				request.ConnectorRequest = storageStruct
-				// case "live_ingest":
-				// 	liveIngestStruct := sdk.ConnectorLiveIngestRequest{}
-				// 	err := utils.FlagFileUnmarshalJSON(fields.InPath, &liveIngestStruct)
-				// 	if err != nil {
-				// 		logger.Debug("Failed to unmarshal file", zap.Error(err))
-				// 		return utils.ErrorUnmarshalReader
-				// 	}
-				// 	request.ConnectorLiveIngestRequest = &liveIngestStruct
+				fields.Type = answer
+			}
+
+			if !api.IsValidType(fields.Type) {
+				return fmt.Errorf(msg.ErrorInvalidType.Error(), fields.Type, strings.Join(api.Types, ", "))
+			}
+
+			request, err := api.ParseCreateRequest(data, fields.Type)
+			if err != nil {
+				logger.Debug("Failed to unmarshal file", zap.Error(err))
+				return fmt.Errorf(msg.ErrorParseConnectorFile.Error(), err, fields.Type)
 			}
 
 			client := registry.Connector(f)
@@ -93,15 +86,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				return fmt.Errorf(msg.ErrorCreateConnector.Error(), err)
 			}
 
-			var id int64
-			switch fields.Type {
-			case "http":
-				id = response.ConnectorHTTP.GetId()
-			case "storage":
-				id = response.ConnectorStorage.GetId()
-				// case "live_ingest":
-				// 	id = response.ConnectorLiveIngest.GetId()
-			}
+			id := api.ID(response)
 
 			creatOut := output.GeneralOutput{
 				Msg: fmt.Sprintf(msg.CreateOutputSuccess, id),

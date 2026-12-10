@@ -835,6 +835,20 @@ func FlagFileUnmarshalJSON(path string, request interface{}) error {
 	return FlagFileUnmarshalJSONWithExtras(path, request)
 }
 
+// ReadFlagFile returns the content of the file passed through --file; "-"
+// reads from stdin.
+func ReadFlagFile(path string) ([]byte, error) {
+	if path == "-" {
+		return io.ReadAll(os.Stdin)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", ErrorOpeningFile, path)
+	}
+	return data, nil
+}
+
 // FileID captures the "id" field of a JSON file passed through --file, so
 // commands can use it when the ID flag was not informed.
 type FileID struct {
@@ -846,22 +860,7 @@ type FileID struct {
 // callers pick up fields that are not part of the request body, such as the
 // resource ID.
 func FlagFileUnmarshalJSONWithExtras(path string, request interface{}, extras ...interface{}) error {
-	var (
-		file *os.File
-		err  error
-	)
-
-	if path == "-" {
-		file = os.Stdin
-	} else {
-		file, err = os.Open(path)
-		if err != nil {
-			return fmt.Errorf("%w: %s", ErrorOpeningFile, path)
-		}
-		defer file.Close()
-	}
-
-	data, err := io.ReadAll(file)
+	data, err := ReadFlagFile(path)
 	if err != nil {
 		return err
 	}
