@@ -45,9 +45,10 @@ import (
 //
 // v6 accounts get a short list for now: the project commands (init, link,
 // build, dev, deploy), the ones that touch no resource API (login, logout,
-// profiles, version, whoami, completion, reset) and `create profile` /
-// `delete profile`. The v6 resource CRUD commands (application, storage) exist
-// but are not offered yet, so describe, list and update stay on v3 and v4.
+// profiles, version, whoami, completion, reset), `create profile` /
+// `delete profile`, and the CRUD verbs for the resources that have a v6
+// implementation (storage). Every other resource stays on v3 and v4 until it
+// has one.
 var children = []cmdregistry.Entry{
 	// Every generation.
 	cmdregistry.Any(completion.NewCmd),
@@ -59,12 +60,12 @@ var children = []cmdregistry.Entry{
 
 	// The CRUD verbs. Each dispatcher is one shell that reads the children
 	// table in its own file, which decides per resource which generations see
-	// it; on v6 only create and delete are offered, for profile.
+	// it; on v6 they offer storage (and profile, for create and delete).
 	cmdregistry.Any(create.NewCmd),
 	cmdregistry.Any(delete.NewCmd),
-	cmdregistry.V3V4(describe.NewCmd),
-	cmdregistry.V3V4(list.NewCmd),
-	cmdregistry.V3V4(update.NewCmd),
+	cmdregistry.Any(describe.NewCmd),
+	cmdregistry.Any(list.NewCmd),
+	cmdregistry.Any(update.NewCmd),
 	cmdregistry.V3V4(logcmd.NewCmd),
 	cmdregistry.V3V4(rollback.NewCmd),
 
