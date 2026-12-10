@@ -119,10 +119,7 @@ var children = []cmdregistry.Entry{
 var examples = map[apiversion.Version]string{
 	apiversion.V6: `
 		$ azion create --help
-		// $ azion create application -h
-		// $ azion create profile -h
-		// $ azion create storage bucket -h
-		// $ azion create storage object -h
+		$ azion create profile -h
         `,
 	apiversion.V4: `
 		$ azion create --help

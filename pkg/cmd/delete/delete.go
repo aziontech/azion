@@ -109,10 +109,7 @@ var children = []cmdregistry.Entry{
 var examples = map[apiversion.Version]string{
 	apiversion.V6: `
 		$ azion delete --help
-		// $ azion delete application -h
-		// $ azion delete profile -h
-		// $ azion delete storage bucket -h
-		// $ azion delete storage object -h
+		$ azion delete profile -h
         `,
 	apiversion.V4: `
 		$ azion delete --help
