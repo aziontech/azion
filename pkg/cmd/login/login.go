@@ -76,9 +76,14 @@ func cmd(l *login) *cobra.Command {
 				l.NewProfileName = profileNameInput
 			}
 
-			answer, err := l.selectLoginMode()
-			if err != nil {
-				return err
+			// Credentials passed as flags already choose the terminal login.
+			answer := "terminal"
+			if !cmd.Flags().Changed("username") && !cmd.Flags().Changed("password") {
+				var err error
+				answer, err = l.selectLoginMode()
+				if err != nil {
+					return err
+				}
 			}
 
 			switch {
@@ -96,13 +101,11 @@ func cmd(l *login) *cobra.Command {
 				return msg.ErrorInvalidLogin
 			}
 
-			err = l.validateToken(l.TokenValue)
-			if err != nil {
+			if err := l.validateToken(l.TokenValue); err != nil {
 				return err
 			}
 
-			err = l.saveSettings()
-			if err != nil {
+			if err := l.saveSettings(); err != nil {
 				return err
 			}
 

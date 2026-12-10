@@ -177,3 +177,44 @@ func TestTerminalLoginIssuesWithTheTemporaryCredential(t *testing.T) {
 	assert.Contains(t, auth, "temp-token")
 	assert.NotContains(t, auth, "other-account-token")
 }
+
+// With --username or --password the login method is not asked; the profile
+// question still is.
+func TestLoginWithCredentialFlagsSkipsLoginMethod(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	originalConfirmFn := confirmFn
+	profileAsked := false
+	confirmFn = func(bool, string, bool) bool {
+		profileAsked = true
+		return false
+	}
+	defer func() { confirmFn = originalConfirmFn }()
+
+	mock := &httpmock.Registry{}
+	mock.Register(httpmock.REST("POST", "iam/personal_tokens"), httpmock.JSONFromFile("./.fixtures/response.json"))
+	f, _, _ := testutils.NewFactory(mock)
+	l := &login{
+		factory:     f,
+		run:         func(string) error { return nil },
+		token:       &tempToken{},
+		marshalToml: func(any) ([]byte, error) { return nil, nil },
+		askOne: func(p survey.Prompt, _ any, _ ...survey.AskOpt) error {
+			t.Fatalf("unexpected prompt: %v", p)
+			return nil
+		},
+		askInput: func(msg string) (string, error) {
+			t.Fatalf("unexpected prompt: %s", msg)
+			return "", nil
+		},
+		askPassword: func(msg string) (string, error) {
+			t.Fatalf("unexpected prompt: %s", msg)
+			return "", nil
+		},
+	}
+	c := cmd(l)
+	c.SetArgs([]string{"--username", "max", "--password", "1235"})
+
+	require.NoError(t, c.Execute())
+	assert.True(t, profileAsked)
+	require.Len(t, mock.Requests, 1)
+}
