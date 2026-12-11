@@ -66,7 +66,7 @@ func CommandRunInteractive(f *cmdutil.Factory, comm string) error {
 
 	cmd.Stderr = f.IOStreams.Err
 
-	sig, err := runForwardingSignals(cmd, !readsFromTerminal(cmd))
+	sig, err := runForwardingSignals(cmd, needsOwnGroup(cmd))
 	if sig != nil {
 		exitBySignal(sig)
 	}

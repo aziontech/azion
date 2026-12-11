@@ -115,3 +115,33 @@ func TestRunForwardingSignals_WithoutSignal(t *testing.T) {
 	assert.Nil(t, sig)
 	assert.NoError(t, err)
 }
+
+// The shell exits as soon as it is signalled, but what it started ignores the
+// signal: the group is still killed when the grace period ends.
+func TestRunForwardingSignals_KillsWhatOutlivesTheShell(t *testing.T) {
+	previous := killGracePeriod
+	killGracePeriod = 300 * time.Millisecond
+	defer func() { killGracePeriod = previous }()
+
+	grandchild, result := startForwarding(t,
+		`sh -c 'trap "" TERM; echo $$ > "$PIDFILE"; while :; do sleep 1; done'; true`, true)
+
+	start := time.Now()
+	require.NoError(t, syscall.Kill(os.Getpid(), syscall.SIGTERM))
+
+	requireForwarded(t, result, syscall.SIGTERM)
+	assert.GreaterOrEqual(t, time.Since(start), killGracePeriod, "returned before the grace period ended")
+	requireGone(t, grandchild)
+}
+
+func TestNeedsOwnGroup(t *testing.T) {
+	// Without a terminal on stdin, it is the controlling terminal that decides.
+	cmd := exec.Command(SHELL, "-c", "true")
+	assert.Equal(t, !hasControllingTerminal(), needsOwnGroup(cmd))
+
+	devNull, err := os.Open(os.DevNull)
+	require.NoError(t, err)
+	defer devNull.Close()
+	cmd.Stdin = devNull
+	assert.Equal(t, !hasControllingTerminal(), needsOwnGroup(cmd))
+}

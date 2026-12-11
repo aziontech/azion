@@ -599,3 +599,34 @@ func TestConfigDelete_RetriesConnectorLeftByFailedRun(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, deleted, "the connector delete endpoint was not called")
 }
+
+// A Storage Connector points at the bucket, so the bucket can only be deleted
+// after it.
+func TestConfigDelete_DeletesConnectorBeforeBucket(t *testing.T) {
+	mock := &httpmock.Registry{}
+	var order []string
+	for _, p := range []string{"workspace/storage/buckets/test-bucket", "workspace/connectors/4444"} {
+		mock.Register(httpmock.REST("DELETE", p), func(req *http.Request) (*http.Response, error) {
+			order = append(order, p)
+			return httpmock.StatusStringResponse(204, "")(req)
+		})
+	}
+
+	f, stdout, _ := testutils.NewFactory(mock)
+	deleteCmd := NewDeleteCmd(f)
+	deleteCmd.GetAzion = func(string) (*contracts.AzionApplicationOptions, error) {
+		return &contracts.AzionApplicationOptions{
+			Bucket:     "test-bucket",
+			Connectors: []contracts.AzionJsonDataConnectors{{Id: 4444, Name: "test-connector"}},
+		}, nil
+	}
+	deleteCmd.WriteFile = mockWriteFileSuccess
+	deleteCmd.GetWorkDir = mockGetWorkDirSuccess
+
+	cobraCmd := NewCobraCmd(deleteCmd)
+	cobraCmd.SetArgs([]string{"--force"})
+	_, err := cobraCmd.ExecuteC()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"workspace/connectors/4444", "workspace/storage/buckets/test-bucket"}, order)
+	assert.Contains(t, stdout.String(), msg.DeleteSuccess)
+}

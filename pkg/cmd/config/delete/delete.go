@@ -392,19 +392,6 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		}
 	}
 
-	if azionJson.Bucket != "" {
-		logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingBucket, azionJson.Bucket))
-		err := clientStorage.DeleteBucket(ctx, azionJson.Bucket)
-		if err != nil && !isNotFoundError(err) {
-			errs = append(errs, fmt.Sprintf("Failed to delete Storage Bucket '%s': %v", azionJson.Bucket, err))
-			logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Storage Bucket '%s': %v\n", azionJson.Bucket, err))
-			failCount++
-			remaining.Bucket = azionJson.Bucket
-		} else {
-			successCount++
-		}
-	}
-
 	if len(azionJson.Connectors) > 0 {
 		for _, conn := range azionJson.Connectors {
 			if conn.Id != 0 {
@@ -419,6 +406,21 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 					successCount++
 				}
 			}
+		}
+	}
+
+	// After the Connectors: a Storage Connector points at the bucket, which
+	// cannot be deleted while it does.
+	if azionJson.Bucket != "" {
+		logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingBucket, azionJson.Bucket))
+		err := clientStorage.DeleteBucket(ctx, azionJson.Bucket)
+		if err != nil && !isNotFoundError(err) {
+			errs = append(errs, fmt.Sprintf("Failed to delete Storage Bucket '%s': %v", azionJson.Bucket, err))
+			logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Storage Bucket '%s': %v\n", azionJson.Bucket, err))
+			failCount++
+			remaining.Bucket = azionJson.Bucket
+		} else {
+			successCount++
 		}
 	}
 
