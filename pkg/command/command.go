@@ -65,7 +65,12 @@ func CommandRunInteractive(f *cmdutil.Factory, comm string) error {
 	}
 
 	cmd.Stderr = f.IOStreams.Err
-	return cmd.Run()
+
+	sig, err := runForwardingSignals(cmd, needsOwnGroup(cmd))
+	if sig != nil {
+		exitBySignal(sig)
+	}
+	return err
 }
 
 // RunCommandStreamOutput executes the provided command while streaming its logs (stdout+stderr) directly to terminal
