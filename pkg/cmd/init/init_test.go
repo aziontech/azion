@@ -40,6 +40,8 @@ func Test_initCmd_Run(t *testing.T) {
 	type fields struct {
 		name                  string
 		preset                string
+		presetFlag            string
+		templateFlag          string
 		auto                  bool
 		packageManager        string
 		pathWorkingDir        string
@@ -88,7 +90,8 @@ func Test_initCmd_Run(t *testing.T) {
 		{
 			name: "success flow",
 			fields: fields{
-				auto: true,
+				auto:       true,
+				presetFlag: "Angular",
 				fileReader: func(filename string) ([]byte, error) {
 					return []byte(infoJsonData), nil
 				},
@@ -128,7 +131,7 @@ func Test_initCmd_Run(t *testing.T) {
 					response interface{},
 					opts ...survey.AskOpt,
 				) error {
-					return nil
+					return errors.New("unexpected prompt")
 				},
 				dir: config.Dir,
 				mkdirTemp: func(dir, pattern string) (string, error) {
@@ -321,7 +324,6 @@ func Test_initCmd_Run(t *testing.T) {
 				fileReader: func(filename string) ([]byte, error) {
 					return []byte(infoJsonData), nil
 				},
-				auto: true,
 				f: &cmdutil.Factory{
 					Flags: cmdutil.Flags{
 						GlobalFlagAll: false,
@@ -633,7 +635,6 @@ func Test_initCmd_Run(t *testing.T) {
 				fileReader: func(filename string) ([]byte, error) {
 					return nil, nil
 				},
-				auto: true,
 				f: &cmdutil.Factory{
 					Flags: cmdutil.Flags{
 						GlobalFlagAll: false,
@@ -710,6 +711,8 @@ func Test_initCmd_Run(t *testing.T) {
 			cmd := &initCmd{
 				name:                  tt.fields.name,
 				preset:                tt.fields.preset,
+				presetFlag:            tt.fields.presetFlag,
+				templateFlag:          tt.fields.templateFlag,
 				auto:                  tt.fields.auto,
 				packageManager:        tt.fields.packageManager,
 				pathWorkingDir:        tt.fields.pathWorkingDir,
@@ -813,6 +816,7 @@ func Test_initCmd_deps(t *testing.T) {
 		{
 			name: "success flow",
 			fields: fields{
+				auto: true,
 				fileReader: func(filename string) ([]byte, error) {
 					return nil, nil
 				},

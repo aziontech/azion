@@ -80,15 +80,6 @@ func NewCobraCmd(list *ListCmd, f *cmdutil.Factory) *cobra.Command {
 				list.EdgeApplicationID = num
 			}
 
-			if !cmd.Flags().Changed("phase") {
-				answer, err := list.AskInput(msg.AskInputPhase)
-				if err != nil {
-					return err
-				}
-
-				list.Phase = answer
-			}
-
 			if err := PrintTable(cmd, f, opts, list); err != nil {
 				return fmt.Errorf(msg.ErrorGetRulesEngines.Error(), err)
 			}

@@ -23,8 +23,8 @@ func mockRuleID(msg string) (string, error) {
 	return "1234", nil
 }
 
-func mockPhase(msg string) (string, error) {
-	return "request", nil
+func mockUnexpectedPrompt(msg string) (string, error) {
+	return "", fmt.Errorf("unexpected prompt: %s", msg)
 }
 
 func mockInvalid(msg string) (string, error) {
@@ -76,7 +76,7 @@ func TestDeleteWithAskInput(t *testing.T) {
 			mockError:      nil,
 		},
 		{
-			name:           "ask for phase success",
+			name:           "phase defaults to request without prompting",
 			applicationID:  "4321",
 			ruleID:         "1234",
 			method:         "DELETE",
@@ -85,7 +85,7 @@ func TestDeleteWithAskInput(t *testing.T) {
 			responseBody:   "",
 			expectedOutput: fmt.Sprintf(msg.DeleteOutputSuccess, 1234),
 			expectError:    false,
-			mockInputs:     mockPhase,
+			mockInputs:     mockUnexpectedPrompt,
 			mockError:      nil,
 		},
 		{

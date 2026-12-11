@@ -109,4 +109,24 @@ func TestNewCmd(t *testing.T) {
 		_, err := cmd.ExecuteC()
 		require.NoError(t, err)
 	})
+	t.Run("phase defaults to request without prompting", func(t *testing.T) {
+		mock := &httpmock.Registry{}
+		f, _, _ := testutils.NewFactory(mock)
+		listCmd := NewListCmd(f)
+		called := false
+		listCmd.ListRulesEngineRequest = func(_ context.Context, _ *contracts.ListOptions, _ int64) (*sdk.PaginatedRequestPhaseRuleList, error) {
+			called = true
+			return &sdk.PaginatedRequestPhaseRuleList{}, nil
+		}
+		listCmd.AskInput = func(s string) (string, error) {
+			t.Fatalf("unexpected prompt: %s", s)
+			return "", nil
+		}
+		cmd := NewCobraCmd(listCmd, f)
+		cmd.SetArgs([]string{"--application-id", "1678743802"})
+
+		_, err := cmd.ExecuteC()
+		require.NoError(t, err)
+		require.True(t, called)
+	})
 }

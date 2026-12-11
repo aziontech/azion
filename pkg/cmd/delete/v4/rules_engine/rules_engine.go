@@ -90,15 +90,6 @@ func NewCobraCmd(delete *DeleteCmd, f *cmdutil.Factory) *cobra.Command {
 				delete.ApplicationID = num
 			}
 
-			if !cmd.Flags().Changed("phase") {
-				answer, err := delete.AskInput(msg.AskInputPhase)
-				if err != nil {
-					return err
-				}
-
-				delete.Phase = answer
-			}
-
 			ctx := context.Background()
 
 			switch delete.Phase {
