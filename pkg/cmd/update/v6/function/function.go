@@ -63,6 +63,16 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 					return utils.ErrorUnmarshalReader
 				}
 
+				// --file counted as a field above; a file with no setting
+				// (only an "id", or nothing) must not send an empty PATCH.
+				body, err := json.Marshal(request)
+				if err != nil {
+					return err
+				}
+				if string(body) == "{}" {
+					return msg.ErrorNoFieldInformed
+				}
+
 				// The ID flag takes precedence over the "id" in the file.
 				if !hasID && fileID.ID != nil {
 					fields.ID = *fileID.ID

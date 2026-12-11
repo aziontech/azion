@@ -158,6 +158,16 @@ func TestUpdate(t *testing.T) {
 		require.ErrorIs(t, cmd.Execute(), msg.ErrorNoFieldInformed)
 	})
 
+	t.Run("a file with only the id is not a field to update", func(t *testing.T) {
+		mock := &httpmock.Registry{}
+		f, _, _ := testutils.NewFactory(mock)
+		cmd := NewCmd(f)
+		cmd.SetArgs([]string{"--file", "./fixtures/id_only.json"})
+
+		require.ErrorIs(t, cmd.Execute(), msg.ErrorNoFieldInformed)
+		mock.Verify(t)
+	})
+
 	t.Run("global flags are not a field to update", func(t *testing.T) {
 		f, _, _ := testutils.NewFactory(&httpmock.Registry{})
 

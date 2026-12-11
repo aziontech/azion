@@ -105,10 +105,20 @@ func NewCobraCmd(describe *DescribeCmd, f *cmdutil.Factory) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// --format and --out export Values whole, not Field: the code is
+			// dropped from it unless --with-code asks for it, and a vendor's
+			// code is never exported.
+			vendor := resp.GetVendor()
+			if !withCode || vendor != "" {
+				redacted := *resp
+				redacted.Code = nil
+				describeOut.Values = &redacted
+			}
 			if withCode {
-				describeOut.Field = resp.GetCode()
-				if vendor := resp.GetVendor(); vendor != "" {
+				if vendor != "" {
 					describeOut.Field = fmt.Sprintf(msg.DescribeVendorCodeWarning, vendor)
+				} else {
+					describeOut.Field = resp.GetCode()
 				}
 			}
 
