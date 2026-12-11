@@ -94,8 +94,8 @@ func TestEveryGenerationGetsBothTrees(t *testing.T) {
 }
 
 // TestV6GetsOnlyTheProjectAndGenericCommands pins what a v6 account sees: the
-// project commands, the ones that touch no resource API, and create/delete for
-// profile. The v6 resource CRUD commands are hidden for now. Every other command that
+// project commands, the ones that touch no resource API, and the CRUD verbs
+// for the resources that have a v6 implementation. Every other command that
 // calls the v4 API stays off the list until it has one; adding one is a
 // deliberate edit to this test.
 func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
@@ -109,8 +109,8 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 	v4, v6 := byName(apiversion.V4), byName(apiversion.V6)
 
 	want := []string{
-		"build", "completion", "create", "delete", "deploy", "dev",
-		"init", "link", "login", "logout", "profiles", "reset",
+		"build", "completion", "create", "delete", "deploy", "describe", "dev",
+		"init", "link", "list", "login", "logout", "profiles", "reset", "update",
 		"version", "whoami",
 	}
 	got := make([]string, 0, len(v6))
@@ -122,11 +122,15 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 		t.Errorf("v6 root:\n got  %v\n want %v", got, want)
 	}
 
-	// The CRUD verbs offer only profile on v6 for now: the v6 application and
-	// storage commands are hidden, and nothing calls the v3 or v4 API.
+	// The CRUD verbs offer the resources with a v6 implementation
+	// (application and storage), and profile where it exists; nothing that
+	// calls the v3 or v4 API.
 	wantSubs := map[string]string{
-		"create": "profile",
-		"delete": "profile",
+		"create":   "application,profile,storage",
+		"delete":   "application,profile,storage",
+		"describe": "application,storage",
+		"list":     "application,storage",
+		"update":   "application,storage",
 	}
 	for verb, want := range wantSubs {
 		var subs []string
