@@ -64,7 +64,7 @@ func runForwardingSignals(cmd *exec.Cmd, ownGroup bool) (os.Signal, error) {
 			// cmd is the shell. What it started may outlive it, while it
 			// cleans up or because it ignores the signal.
 			if ownGroup && deadline != nil {
-				waitForGroup(target, signals, deadline)
+				waitForGroup(cmd.Process.Pid, signals, deadline)
 			}
 			return received, err
 		case sig := <-signals:
@@ -82,17 +82,17 @@ func runForwardingSignals(cmd *exec.Cmd, ownGroup bool) (os.Signal, error) {
 
 // waitForGroup returns once the process group is gone, killing it if it is
 // still there at the deadline. Signals that arrive meanwhile are forwarded.
-func waitForGroup(group int, signals <-chan os.Signal, deadline <-chan time.Time) {
+func waitForGroup(pgid int, signals <-chan os.Signal, deadline <-chan time.Time) {
 	poll := time.NewTicker(50 * time.Millisecond)
 	defer poll.Stop()
 
-	for syscall.Kill(group, 0) != syscall.ESRCH {
+	for !groupGone(pgid) {
 		select {
 		case <-poll.C:
 		case sig := <-signals:
-			_ = syscall.Kill(group, sig.(syscall.Signal))
+			_ = syscall.Kill(-pgid, sig.(syscall.Signal))
 		case <-deadline:
-			_ = syscall.Kill(group, syscall.SIGKILL)
+			_ = syscall.Kill(-pgid, syscall.SIGKILL)
 			return
 		}
 	}

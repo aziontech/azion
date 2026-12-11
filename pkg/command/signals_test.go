@@ -45,8 +45,23 @@ func startForwarding(t *testing.T, script string, ownGroup bool) (pid int, resul
 func requireGone(t *testing.T, pid int) {
 	t.Helper()
 	require.Eventually(t, func() bool {
-		return syscall.Kill(pid, 0) == syscall.ESRCH
+		return processGone(pid)
 	}, 5*time.Second, 10*time.Millisecond, "process %d is still running", pid)
+}
+
+// processGone reports whether pid is no longer running. On Linux a process
+// that exited may never be reaped (a container whose PID 1 does not), and it
+// answers to kill(2) for as long as it is a zombie.
+func processGone(pid int) bool {
+	if syscall.Kill(pid, 0) == syscall.ESRCH {
+		return true
+	}
+	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return false
+	}
+	fields := strings.Fields(string(data[strings.LastIndexByte(string(data), ')')+1:]))
+	return len(fields) > 0 && (fields[0] == "Z" || fields[0] == "X")
 }
 
 func requireForwarded(t *testing.T, result chan os.Signal, want os.Signal) {
