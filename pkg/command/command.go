@@ -73,6 +73,33 @@ func CommandRunInteractive(f *cmdutil.Factory, comm string) error {
 	return err
 }
 
+// CommandRunCaptured runs a command and returns its stdout, for commands whose
+// output is the data to be rendered rather than progress to be shown. Unlike
+// CommandRunInteractiveWithOutput it collects stdout even under --silent, which
+// only governs what the CLI itself prints, it attaches no stdin, and it
+// forwards signals to the command the way CommandRunInteractive does.
+func CommandRunCaptured(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
+	cmd := exec.Command(SHELL, "-c", comm)
+	if len(envVars) > 0 {
+		cmd.Env = os.Environ()
+		cmd.Env = append(cmd.Env, envVars...)
+	}
+
+	var stdoutBuffer bytes.Buffer
+	cmd.Stdout = &stdoutBuffer
+	cmd.Stderr = f.IOStreams.Err
+
+	sig, err := runForwardingSignals(cmd, needsOwnGroup(cmd))
+	if sig != nil {
+		exitBySignal(sig)
+	}
+	if err != nil {
+		return "", err
+	}
+
+	return stdoutBuffer.String(), nil
+}
+
 // RunCommandStreamOutput executes the provided command while streaming its logs (stdout+stderr) directly to terminal
 func RunCommandStreamOutput(out io.Writer, envVars []string, comm string) error {
 	command := exec.Command(SHELL, "-c", comm)

@@ -1,6 +1,7 @@
 package output
 
 import (
+	"fmt"
 	"io"
 
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
@@ -22,7 +23,7 @@ func (r *RawOutput) Format() (bool, error) {
 			if err != nil {
 				return formatted, err
 			}
-			logger.FInfo(r.Out, WRITE_SUCCESS+": "+r.Flags.Out)
+			logger.FInfo(r.Out, fmt.Sprintf(WRITE_SUCCESS, r.Flags.Out))
 			return formatted, nil
 		}
 		logger.FInfo(r.Out, string(r.Bytes))
