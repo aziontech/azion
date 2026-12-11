@@ -43,11 +43,29 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 		$ azion update firewall --firewall-id 1234 --name 'My Firewall'
 		$ azion update firewall --firewall-id 4185 --active true --waf-enabled true
 		$ azion update firewall --firewall-id 9123 --debug-rules false
-		$ azion update firewall --in "update.json"
+		$ azion update firewall --file "update.json"
         `),
 		RunE: func(cmd *cobra.Command, args []string) error {
 
-			if !cmd.Flags().Changed("firewall-id") {
+			hasID := cmd.Flags().Changed("firewall-id")
+
+			request := api.UpdateRequest{}
+
+			if cmd.Flags().Changed("file") {
+				fileID := utils.FileID{}
+				err := utils.FlagFileUnmarshalJSONWithExtras(fields.InPath, &request, &fileID)
+				if err != nil {
+					return utils.ErrorUnmarshalReader
+				}
+
+				// the ID flag takes precedence over the "id" informed in the file
+				if !hasID && fileID.ID != nil {
+					fields.ID = *fileID.ID
+					hasID = true
+				}
+			}
+
+			if !hasID {
 				answer, err := utils.AskInput(msg.UpdateAskFirewallID)
 
 				if err != nil {
@@ -64,14 +82,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				fields.ID = num
 			}
 
-			request := api.UpdateRequest{}
-
-			if cmd.Flags().Changed("file") {
-				err := utils.FlagFileUnmarshalJSON(fields.InPath, &request)
-				if err != nil {
-					return utils.ErrorUnmarshalReader
-				}
-			} else {
+			if !cmd.Flags().Changed("file") {
 				err := createRequestFromFlags(cmd, fields, &request)
 				if err != nil {
 					return err

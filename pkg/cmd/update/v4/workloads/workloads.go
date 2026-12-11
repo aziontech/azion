@@ -38,7 +38,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
 		$ azion update workload --workload-id 1234 --name 'Hello'
-		$ azion update workload --workload-id 1234 --alternate-domains www.testhere.com,www.pudim.com
+		$ azion update workload --workload-id 1234 --domains www.testhere.com,www.pudim.com
 		$ azion update workload --file "update.json"
         `),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -50,22 +50,27 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 					logger.Debug("Error while parsing <"+fields.Path+"> file", zap.Error(err))
 					return utils.ErrorUnmarshalReader
 				}
-			} else {
-				if !cmd.Flags().Changed("workload-id") {
-					answer, err := utils.AskInput(msg.AskInputWorkloadID)
-					if err != nil {
-						return err
-					}
-					num, err := strconv.ParseInt(answer, 10, 64)
-					if err != nil {
-						logger.Debug("Error while converting answer to int64", zap.Error(err))
-						return msg.ErrorConvertWorkloadID
+			}
 
-					}
-					logger.Debug("Converted Workload ID", zap.Any("Workload ID", num))
-					request.Id = num
+			// the "id" informed in the file keeps being the target, as it was before
+			// the flag was honored; the flag is used when the file has no id
+			if request.Id == 0 && cmd.Flags().Changed("workload-id") {
+				request.Id = fields.WorkloadId
+			} else if request.Id == 0 {
+				answer, err := utils.AskInput(msg.AskInputWorkloadID)
+				if err != nil {
+					return err
 				}
+				num, err := strconv.ParseInt(answer, 10, 64)
+				if err != nil {
+					logger.Debug("Error while converting answer to int64", zap.Error(err))
+					return msg.ErrorConvertWorkloadID
+				}
+				logger.Debug("Converted Workload ID", zap.Any("Workload ID", num))
+				request.Id = num
+			}
 
+			if !cmd.Flags().Changed("file") {
 				if cmd.Flags().Changed("name") {
 					request.SetName(fields.Name)
 				}

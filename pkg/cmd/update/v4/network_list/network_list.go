@@ -52,7 +52,28 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
         `),
 		RunE: func(cmd *cobra.Command, args []string) error {
 
-			if !cmd.Flags().Changed("network-list-id") {
+			hasID := cmd.Flags().Changed("network-list-id")
+
+			request := api.UpdateRequest{}
+
+			client := registry.NetworkList(f)
+			ctx := context.Background()
+
+			if cmd.Flags().Changed("file") {
+				fileID := utils.FileID{}
+				err := utils.FlagFileUnmarshalJSONWithExtras(fields.InPath, &request, &fileID)
+				if err != nil {
+					return utils.ErrorUnmarshalReader
+				}
+
+				// the ID flag takes precedence over the "id" informed in the file
+				if !hasID && fileID.ID != nil {
+					fields.ID = *fileID.ID
+					hasID = true
+				}
+			}
+
+			if !hasID {
 				answer, err := utils.AskInput(msg.UpdateAskNetworkListID)
 
 				if err != nil {
@@ -69,17 +90,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				fields.ID = num
 			}
 
-			request := api.UpdateRequest{}
-
-			client := registry.NetworkList(f)
-			ctx := context.Background()
-
-			if cmd.Flags().Changed("file") {
-				err := utils.FlagFileUnmarshalJSON(fields.InPath, &request)
-				if err != nil {
-					return utils.ErrorUnmarshalReader
-				}
-			} else {
+			if !cmd.Flags().Changed("file") {
 				if cmd.Flags().Changed("add-item") || cmd.Flags().Changed("remove-item") {
 					current, err := client.Get(ctx, fields.ID)
 					if err != nil {

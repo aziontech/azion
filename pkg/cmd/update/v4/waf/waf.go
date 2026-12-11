@@ -45,11 +45,29 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 		$ azion update waf --waf-id 4185 --active true
 		$ azion update waf --waf-id 9123 --engine-version "2021-Q3" --type "score"
 		$ azion update waf --waf-id 5678 --rulesets "1,2,3" --thresholds "cross_site_scripting=highest,sql_injection=high"
-		$ azion update waf --in "update.json"
+		$ azion update waf --file "update.json"
         `),
 		RunE: func(cmd *cobra.Command, args []string) error {
 
-			if !cmd.Flags().Changed("waf-id") {
+			hasID := cmd.Flags().Changed("waf-id")
+
+			request := api.NewUpdateRequest()
+
+			if cmd.Flags().Changed("file") {
+				fileID := utils.FileID{}
+				err := utils.FlagFileUnmarshalJSONWithExtras(fields.InPath, &request, &fileID)
+				if err != nil {
+					return utils.ErrorUnmarshalReader
+				}
+
+				// the ID flag takes precedence over the "id" informed in the file
+				if !hasID && fileID.ID != nil {
+					fields.ID = *fileID.ID
+					hasID = true
+				}
+			}
+
+			if !hasID {
 				answer, err := utils.AskInput(msg.UpdateAskWafID)
 
 				if err != nil {
@@ -66,14 +84,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				fields.ID = num
 			}
 
-			request := api.NewUpdateRequest()
-
-			if cmd.Flags().Changed("file") {
-				err := utils.FlagFileUnmarshalJSON(fields.InPath, &request)
-				if err != nil {
-					return utils.ErrorUnmarshalReader
-				}
-			} else {
+			if !cmd.Flags().Changed("file") {
 				err := createRequestFromFlags(cmd, fields, request)
 				if err != nil {
 					return err

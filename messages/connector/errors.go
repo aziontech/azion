@@ -10,4 +10,6 @@ var (
 	ErrorCreateConnector       = errors.New("Failed to create Connector: %s. Check your settings and try again. If the error persists, contact Azion support")
 	ErrorUpdateConnector       = errors.New("Failed to update the Connector: %s. Check your settings and try again. If the error persists, contact Azion support")
 	ErrorConvertConnectorId    = errors.New("Invalid --connector-id flag provided. The value must be an integer. Run the command 'azion create function-instance --help' to display more information and try again")
+	ErrorInvalidType           = errors.New("Invalid Connector type '%s'. The type must be one of: %s. Inform it through the --type flag or the \"type\" field of the JSON file")
+	ErrorParseConnectorFile    = errors.New("Failed to read the Connector from the given JSON file: %s. Verify that the file is valid JSON and that its fields match the '%s' Connector type")
 )
