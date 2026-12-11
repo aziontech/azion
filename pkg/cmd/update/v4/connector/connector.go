@@ -2,8 +2,10 @@ package connector
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/MakeNowJust/heredoc"
 	msg "github.com/aziontech/azion-cli/messages/connector"
@@ -13,7 +15,6 @@ import (
 	"github.com/aziontech/azion-cli/pkg/output"
 	"github.com/aziontech/azion-cli/pkg/registry"
 	"github.com/aziontech/azion-cli/utils"
-	sdk "github.com/aziontech/azionapi-v4-go-sdk-dev/azion-api"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.uber.org/zap"
@@ -35,12 +36,39 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
-		$ azion update connector --in "update.json"
+		$ azion update connector --connector-id 1234 --type http --file "update.json"
+		$ azion update connector --file "update.json"
         `),
 		RunE: func(cmd *cobra.Command, args []string) error {
 
-			// either connector-id or in path should be passed
-			if !cmd.Flags().Changed("connector-id") {
+			if !cmd.Flags().Changed("file") {
+				answer, err := utils.AskInput(msg.UpdateAskConnectorFile)
+
+				if err != nil {
+					logger.Debug("Error while parsing answer", zap.Error(err))
+					return utils.ErrorParseResponse
+				}
+
+				fields.InPath = answer
+			}
+
+			data, err := utils.ReadFlagFile(fields.InPath)
+			if err != nil {
+				logger.Debug("Failed to read file", zap.Error(err))
+				return err
+			}
+
+			// the connector-id flag takes precedence over the "id" informed in the file
+			hasID := cmd.Flags().Changed("connector-id")
+			if !hasID {
+				fileID := utils.FileID{}
+				if err := json.Unmarshal(data, &fileID); err == nil && fileID.ID != nil {
+					fields.ID = *fileID.ID
+					hasID = true
+				}
+			}
+
+			if !hasID {
 				answer, err := utils.AskInput(msg.UpdateAskConnectorID)
 
 				if err != nil {
@@ -57,9 +85,12 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				fields.ID = num
 			}
 
-			request := api.UpdateRequest{}
-
+			// the type flag takes precedence over the "type" informed in the file
 			if !cmd.Flags().Changed("type") {
+				fields.Type = api.TypeFromJSON(data)
+			}
+
+			if fields.Type == "" {
 				answer, err := utils.AskInput(msg.UpdateAskConnectorType)
 
 				if err != nil {
@@ -70,49 +101,26 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				fields.Type = answer
 			}
 
-			if !cmd.Flags().Changed("file") {
-				answer, err := utils.AskInput(msg.UpdateAskConnectorFile)
-
-				if err != nil {
-					logger.Debug("Error while parsing answer", zap.Error(err))
-					return utils.ErrorParseResponse
-				}
-
-				fields.InPath = answer
+			if !api.IsValidType(fields.Type) {
+				return fmt.Errorf(msg.ErrorInvalidType.Error(), fields.Type, strings.Join(api.Types, ", "))
 			}
 
-			switch fields.Type {
-			case "http":
-				httpStruct := sdk.PatchedConnectorHTTPRequest{}
-				err := utils.FlagFileUnmarshalJSON(fields.InPath, &httpStruct)
-				if err != nil {
-					return utils.ErrorUnmarshalReader
-				}
-				request.PatchedConnectorHTTPRequest = &httpStruct
-			case "storage":
-				storageStruct := sdk.PatchedConnectorRequest{}
-				err := utils.FlagFileUnmarshalJSON(fields.InPath, &storageStruct)
-				if err != nil {
-					return utils.ErrorUnmarshalReader
-				}
-				request.PatchedConnectorRequest = storageStruct
+			request, err := api.ParseUpdateRequest(data, fields.Type)
+			if err != nil {
+				logger.Debug("Failed to unmarshal file", zap.Error(err))
+				return fmt.Errorf(msg.ErrorParseConnectorFile.Error(), err, fields.Type)
 			}
 
 			client := registry.Connector(f)
 
 			ctx := context.Background()
-			response, err := client.Update(ctx, &request, fields.ID)
+			response, err := client.Update(ctx, request, fields.ID)
 
 			if err != nil {
 				return fmt.Errorf(msg.ErrorUpdateConnector.Error(), err)
 			}
 
-			var id int64
-			if response.ConnectorHTTP != nil {
-				id = response.ConnectorHTTP.GetId()
-			} else if response.ConnectorStorage != nil {
-				id = response.ConnectorStorage.GetId()
-			}
+			id := api.ID(response)
 
 			updateOut := output.GeneralOutput{
 				Msg:   fmt.Sprintf(msg.UpdateOutputSuccess, id),

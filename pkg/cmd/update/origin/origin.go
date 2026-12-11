@@ -72,7 +72,24 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				fields.ApplicationID = int64(applicationID)
 			}
 
-			if !cmd.Flags().Changed("origin-key") {
+			hasOriginKey := cmd.Flags().Changed("origin-key")
+
+			if cmd.Flags().Changed("file") {
+				fileKey := struct {
+					OriginKey *string `json:"origin_key"`
+				}{}
+				if err := utils.FlagFileUnmarshalJSONWithExtras(fields.Path, &request, &fileKey); err != nil {
+					return utils.ErrorUnmarshalReader
+				}
+
+				// the origin-key flag takes precedence over the "origin_key" informed in the file
+				if !hasOriginKey && fileKey.OriginKey != nil && *fileKey.OriginKey != "" {
+					fields.OriginKey = *fileKey.OriginKey
+					hasOriginKey = true
+				}
+			}
+
+			if !hasOriginKey {
 				answers, err := utils.AskInput(msg.AskOriginKey)
 				if err != nil {
 					logger.Debug("Error while parsing answer", zap.Error(err))
@@ -82,11 +99,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				fields.OriginKey = answers
 			}
 
-			if cmd.Flags().Changed("file") {
-				if err := utils.FlagFileUnmarshalJSON(fields.Path, &request); err != nil {
-					return utils.ErrorUnmarshalReader
-				}
-			} else {
+			if !cmd.Flags().Changed("file") {
 				err := createRequestFromFlags(cmd, fields, &request)
 				if err != nil {
 					return err

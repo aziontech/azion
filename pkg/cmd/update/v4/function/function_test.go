@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/aziontech/azion-cli/pkg/logger"
@@ -121,6 +122,52 @@ func TestUpdate(t *testing.T) {
 		cmd := NewCmd(f)
 
 		cmd.SetArgs([]string{"--function-id", "1337", "--file", "./fixtures/update.json"})
+
+		err := cmd.Execute()
+
+		require.NoError(t, err)
+		require.Equal(t, fmt.Sprintf(msg.UpdateOutputSuccess, 1337), stdout.String())
+	})
+
+	t.Run("update with file reads id from file", func(t *testing.T) {
+		mock := &httpmock.Registry{}
+
+		mock.Register(
+			httpmock.REST("PATCH", "workspace/functions/4242"),
+			httpmock.JSONFromString(successResponse),
+		)
+
+		f, stdout, _ := testutils.NewFactory(mock)
+
+		cmd := NewCmd(f)
+
+		path := filepath.Join(t.TempDir(), "update.json")
+		require.NoError(t, os.WriteFile(path, []byte(`{"id": 4242, "name": "From File"}`), 0600))
+
+		cmd.SetArgs([]string{"--file", path})
+
+		err := cmd.Execute()
+
+		require.NoError(t, err)
+		require.Equal(t, fmt.Sprintf(msg.UpdateOutputSuccess, 1337), stdout.String())
+	})
+
+	t.Run("id flag takes precedence over id from file", func(t *testing.T) {
+		mock := &httpmock.Registry{}
+
+		mock.Register(
+			httpmock.REST("PATCH", "workspace/functions/1337"),
+			httpmock.JSONFromString(successResponse),
+		)
+
+		f, stdout, _ := testutils.NewFactory(mock)
+
+		cmd := NewCmd(f)
+
+		path := filepath.Join(t.TempDir(), "update.json")
+		require.NoError(t, os.WriteFile(path, []byte(`{"id": 4242, "name": "From File"}`), 0600))
+
+		cmd.SetArgs([]string{"--function-id", "1337", "--file", path})
 
 		err := cmd.Execute()
 
