@@ -1,6 +1,6 @@
 package function
 
-// Used by both the v3 and the v4 command trees.
+// Used by the v3, v4 and v6 command trees.
 var (
 	//create cmd
 	CreateShortDescription = "Creates a new serverless function"
@@ -47,9 +47,22 @@ var (
 	AskFunctionID = "Enter the function's ID:"
 )
 
-// Used only by the v4 command tree.
+// Used by the v4 and v6 command trees.
 var (
 	// general
-	Usage                    = "function"
+	Usage = "function"
+)
+
+// Used only by the v4 command tree.
+var (
 	FlagExecutionEnvironment = "Either 'edge_application' or 'edge_firewall'"
+)
+
+// Used only by the v6 command tree.
+var (
+	FlagExecutionEnvironmentV6 = "Where the function runs: either 'application' or 'firewall'"
+	FlagRuntime                = "The function's runtime; 'azion_js' is the only one available"
+	// OutputVersion follows CreateOutputSuccess or UpdateOutputSuccess when
+	// the API returns the version the change was written to.
+	OutputVersion = " (version %s, %s)"
 )

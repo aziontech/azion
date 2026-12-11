@@ -2,8 +2,13 @@ package functions
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/version"
+	"github.com/aziontech/azion-cli/pkg/contracts"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/utils"
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
@@ -59,4 +64,96 @@ func (c *Client) FindByName(ctx context.Context, name string) (version.Object, b
 		}
 	}
 	return nil, false, nil
+}
+
+// apiError turns a failed call into the error the CLI shows: the body is
+// logged and rewound, then version.ErrorFor maps the status.
+func apiError(what string, httpResp *http.Response, err error) error {
+	errBody := ""
+	if httpResp != nil {
+		logger.Debug("Error while "+what, zap.Error(err))
+		var bodyErr error
+		errBody, bodyErr = utils.LogAndRewindBodyV4(httpResp)
+		if bodyErr != nil {
+			return bodyErr
+		}
+	}
+	return version.ErrorFor(errBody, httpResp, err)
+}
+
+// ErrInvalidPage and ErrInvalidPageSize are list options List refuses to send.
+var (
+	ErrInvalidPage     = errors.New("the page must not be negative")
+	ErrInvalidPageSize = fmt.Errorf("the page size must be between 0 and %d", math.MaxInt32)
+)
+
+// List returns one page of the account's Functions. opts.Filter narrows it
+// by name and opts.OrderBy sets the API's ordering.
+func (c *Client) List(ctx context.Context, opts *contracts.ListOptions) (*sdk.PaginatedFunctionSummaryList, error) {
+	logger.Debug("List Functions")
+
+	req := c.apiClient.FunctionsAPI.ListFunctions(ctx)
+	if opts != nil {
+		// Zero means unspecified. A negative value, or a page size the SDK's
+		// int32 cannot hold, is refused here rather than dropped or wrapped
+		// around, which would list something else than was asked for.
+		if opts.Page < 0 {
+			return nil, ErrInvalidPage
+		}
+		if opts.PageSize < 0 || opts.PageSize > math.MaxInt32 {
+			return nil, ErrInvalidPageSize
+		}
+		if opts.Page > 0 {
+			req = req.Page(opts.Page)
+		}
+		if opts.PageSize > 0 {
+			req = req.PageSize(int32(opts.PageSize))
+		}
+		if opts.OrderBy != "" {
+			req = req.Ordering(opts.OrderBy)
+		}
+		if opts.Filter != "" {
+			req = req.Name(opts.Filter)
+		}
+	}
+
+	res, httpResp, err := req.Execute()
+	if err != nil {
+		return nil, apiError("listing Functions", httpResp, err)
+	}
+	return res, nil
+}
+
+// Get returns the Function with this id, code included.
+func (c *Client) Get(ctx context.Context, id int64) (*sdk.Functions, error) {
+	logger.Debug("Get Function", zap.Int64("id", id))
+
+	res, httpResp, err := c.apiClient.FunctionsAPI.RetrieveFunction(ctx, id).Execute()
+	if err != nil {
+		return nil, apiError("getting a Function", httpResp, err)
+	}
+	return &res.Data, nil
+}
+
+// Update changes only the fields set in req (PATCH).
+func (c *Client) Update(ctx context.Context, id int64, req sdk.PatchedFunctionsRequest) (*sdk.Functions, error) {
+	logger.Debug("Update Function", zap.Int64("id", id))
+
+	res, httpResp, err := c.apiClient.FunctionsAPI.
+		PartialUpdateFunction(ctx, id).PatchedFunctionsRequest(req).Execute()
+	if err != nil {
+		return nil, apiError("updating a Function", httpResp, err)
+	}
+	return &res.Data, nil
+}
+
+// Delete deletes the Function with this id.
+func (c *Client) Delete(ctx context.Context, id int64) error {
+	logger.Debug("Delete Function", zap.Int64("id", id))
+
+	httpResp, err := c.apiClient.FunctionsAPI.DeleteFunction(ctx, id).Execute()
+	if err != nil {
+		return apiError("deleting a Function", httpResp, err)
+	}
+	return nil
 }

@@ -1,0 +1,32 @@
+{
+  "count": 2,
+  "total_pages": 1,
+  "page": 1,
+  "page_size": 50,
+  "results": [
+    {
+      "id": 1337,
+      "name": "SUUPA_FUNCTION",
+      "last_editor": "someone@azion.com",
+      "last_modified": "2026-11-23T15:00:39Z",
+      "product_version": "1.0",
+      "runtime": "azion_js",
+      "execution_environment": "application",
+      "reference_count": 3,
+      "version_id": "F7A2B9C1",
+      "version_state": "ready"
+    },
+    {
+      "id": 1338,
+      "name": "firewall-function",
+      "last_editor": "someone@azion.com",
+      "last_modified": "2026-11-24T10:00:00Z",
+      "product_version": "1.0",
+      "runtime": "azion_js",
+      "execution_environment": "firewall",
+      "reference_count": 0,
+      "version_id": "A1B2C3D4",
+      "version_state": "draft"
+    }
+  ]
+}
