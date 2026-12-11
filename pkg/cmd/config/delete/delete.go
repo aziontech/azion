@@ -94,7 +94,7 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		return err
 	}
 
-	if azionJson.Application.ID == 0 && len(azionJson.Firewalls) == 0 && len(azionJson.Function) == 0 && azionJson.Workloads.Id == 0 && len(azionJson.WAFs) == 0 {
+	if azionJson.Application.ID == 0 && len(azionJson.Firewalls) == 0 && len(azionJson.Function) == 0 && azionJson.Workloads.Id == 0 && len(azionJson.WAFs) == 0 && azionJson.Bucket == "" && len(azionJson.Connectors) == 0 {
 		logger.FInfo(del.Io.Out, "No resources found in azion.json to delete\n")
 		return nil
 	}
@@ -128,7 +128,47 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 	successCount := 0
 	failCount := 0
 
-	if azionJson.Application.ID != 0 {
+	// What could not be deleted stays in azion.json, so that running the
+	// command again can still find it.
+	remaining := &contracts.AzionApplicationOptions{}
+
+	// The Workload goes first: it points at the Application and the Firewalls,
+	// which cannot be deleted while it does.
+	workloadRemains := false
+	if azionJson.Workloads.Id != 0 {
+		logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingWorkload, azionJson.Workloads.Name, azionJson.Workloads.Id))
+		err := clientWorkload.Delete(ctx, azionJson.Workloads.Id)
+		if err != nil && !isNotFoundError(err) {
+			errs = append(errs, fmt.Sprintf("Failed to delete Workload '%s' (ID: %d): %v", azionJson.Workloads.Name, azionJson.Workloads.Id, err))
+			logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Workload '%s': %v\n", azionJson.Workloads.Name, err))
+			failCount++
+			remaining.Workloads = azionJson.Workloads
+			workloadRemains = true
+		} else {
+			successCount++
+		}
+	}
+
+	// A Workload that is still there keeps serving from its Application and
+	// Firewalls, so they are left whole rather than stripped of their rules.
+	deleteApplication := azionJson.Application.ID != 0
+	firewalls := azionJson.Firewalls
+	if workloadRemains {
+		if deleteApplication {
+			errs = append(errs, fmt.Sprintf(msg.SkippedApplication, azionJson.Application.Name, azionJson.Application.ID))
+			logger.FInfo(del.Io.Out, fmt.Sprintf(msg.SkippedApplication+"\n", azionJson.Application.Name, azionJson.Application.ID))
+			remaining.Application = azionJson.Application
+			deleteApplication = false
+		}
+		for _, fw := range firewalls {
+			errs = append(errs, fmt.Sprintf(msg.SkippedFirewall, fw.Name, fw.Id))
+			logger.FInfo(del.Io.Out, fmt.Sprintf(msg.SkippedFirewall+"\n", fw.Name, fw.Id))
+		}
+		remaining.Firewalls = firewalls
+		firewalls = nil
+	}
+
+	if deleteApplication {
 		listOpts := &contracts.ListOptions{PageSize: 100}
 		for {
 			requestRules, err := clientApp.ListRulesEngineRequest(ctx, listOpts, azionJson.Application.ID)
@@ -196,8 +236,8 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		}
 	}
 
-	if len(azionJson.Firewalls) > 0 {
-		for _, fw := range azionJson.Firewalls {
+	if len(firewalls) > 0 {
+		for _, fw := range firewalls {
 			listOpts := &contracts.ListOptions{PageSize: 100}
 			for {
 				fwRules, err := clientFwRules.List(ctx, listOpts, fw.Id)
@@ -233,7 +273,7 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		}
 	}
 
-	if azionJson.Application.ID != 0 {
+	if deleteApplication {
 		listOpts := &contracts.ListOptions{PageSize: 100}
 		for {
 			funcInstances, err := clientApp.EdgeFuncInstancesList(ctx, listOpts, azionJson.Application.ID)
@@ -268,7 +308,7 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		}
 	}
 
-	if azionJson.Application.ID != 0 {
+	if deleteApplication {
 		listOpts := &contracts.ListOptions{PageSize: 100}
 		for {
 			cacheSettings, err := clientCacheSetting.List(ctx, listOpts, azionJson.Application.ID)
@@ -307,26 +347,28 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		}
 	}
 
-	if azionJson.Application.ID != 0 {
+	if deleteApplication {
 		logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingApplication, azionJson.Application.Name, azionJson.Application.ID))
 		err := clientApp.Delete(ctx, azionJson.Application.ID)
-		if err != nil {
+		if err != nil && !isNotFoundError(err) {
 			errs = append(errs, fmt.Sprintf("Failed to delete Application '%s' (ID: %d): %v", azionJson.Application.Name, azionJson.Application.ID, err))
 			logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Application '%s': %v\n", azionJson.Application.Name, err))
 			failCount++
+			remaining.Application = azionJson.Application
 		} else {
 			successCount++
 		}
 	}
 
-	if len(azionJson.Firewalls) > 0 {
-		for _, fw := range azionJson.Firewalls {
+	if len(firewalls) > 0 {
+		for _, fw := range firewalls {
 			logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingFirewall, fw.Name, fw.Id))
 			err := clientFirewall.Delete(ctx, fw.Id)
-			if err != nil {
+			if err != nil && !isNotFoundError(err) {
 				errs = append(errs, fmt.Sprintf("Failed to delete Firewall '%s' (ID: %d): %v", fw.Name, fw.Id, err))
 				logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Firewall '%s': %v\n", fw.Name, err))
 				failCount++
+				remaining.Firewalls = append(remaining.Firewalls, fw)
 			} else {
 				successCount++
 			}
@@ -338,10 +380,11 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 			if fn.ID != 0 {
 				logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingFunction, fn.Name, fn.ID))
 				err := clientFunc.Delete(ctx, fn.ID)
-				if err != nil {
+				if err != nil && !isNotFoundError(err) {
 					errs = append(errs, fmt.Sprintf("Failed to delete Function '%s' (ID: %d): %v", fn.Name, fn.ID, err))
 					logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Function '%s': %v\n", fn.Name, err))
 					failCount++
+					remaining.Function = append(remaining.Function, fn)
 				} else {
 					successCount++
 				}
@@ -349,25 +392,14 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		}
 	}
 
-	if azionJson.Workloads.Id != 0 {
-		logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingWorkload, azionJson.Workloads.Name, azionJson.Workloads.Id))
-		err := clientWorkload.Delete(ctx, azionJson.Workloads.Id)
-		if err != nil {
-			errs = append(errs, fmt.Sprintf("Failed to delete Workload '%s' (ID: %d): %v", azionJson.Workloads.Name, azionJson.Workloads.Id, err))
-			logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Workload '%s': %v\n", azionJson.Workloads.Name, err))
-			failCount++
-		} else {
-			successCount++
-		}
-	}
-
 	if azionJson.Bucket != "" {
 		logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingBucket, azionJson.Bucket))
 		err := clientStorage.DeleteBucket(ctx, azionJson.Bucket)
-		if err != nil {
+		if err != nil && !isNotFoundError(err) {
 			errs = append(errs, fmt.Sprintf("Failed to delete Storage Bucket '%s': %v", azionJson.Bucket, err))
 			logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Storage Bucket '%s': %v\n", azionJson.Bucket, err))
 			failCount++
+			remaining.Bucket = azionJson.Bucket
 		} else {
 			successCount++
 		}
@@ -378,10 +410,11 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 			if conn.Id != 0 {
 				logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingConnector, conn.Name, conn.Id))
 				err := clientConnector.Delete(ctx, conn.Id)
-				if err != nil {
+				if err != nil && !isNotFoundError(err) {
 					errs = append(errs, fmt.Sprintf("Failed to delete Connector '%s' (ID: %d): %v", conn.Name, conn.Id, err))
 					logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Connector '%s': %v\n", conn.Name, err))
 					failCount++
+					remaining.Connectors = append(remaining.Connectors, conn)
 				} else {
 					successCount++
 				}
@@ -389,10 +422,7 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		}
 	}
 
-	// After the Firewalls, whose set_waf rules hold a reference to these. A WAF
-	// that could not be deleted stays in azion.json, so that running the
-	// command again can still find it.
-	var remainingWAFs []contracts.AzionJsonDataWAF
+	// After the Firewalls, whose set_waf rules hold a reference to these.
 	for _, waf := range azionJson.WAFs {
 		if waf.Id <= 0 {
 			continue
@@ -403,18 +433,20 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 			errs = append(errs, fmt.Sprintf("Failed to delete WAF '%s' (ID: %d): %v", waf.Name, waf.Id, err))
 			logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete WAF '%s': %v\n", waf.Name, err))
 			failCount++
-			remainingWAFs = append(remainingWAFs, waf)
+			remaining.WAFs = append(remaining.WAFs, waf)
 		} else {
 			successCount++
 		}
 	}
 
 	logger.FInfo(del.Io.Out, msg.ResettingConfig)
-	err = del.resetAzionJson(fields.ConfigDir, remainingWAFs...)
+	err = del.resetAzionJson(fields.ConfigDir, remaining)
 	if err != nil {
 		errs = append(errs, fmt.Sprintf("Failed to reset azion.json: %v", err))
 		logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to reset azion.json: %v\n", err))
 		failCount++
+	} else if len(errs) > 0 {
+		logger.FInfo(del.Io.Out, msg.ConfigResetKeptFailed)
 	} else {
 		logger.FInfo(del.Io.Out, msg.ConfigResetSuccess)
 	}
@@ -439,9 +471,9 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 	return output.Print(&deleteOut)
 }
 
-// resetAzionJson empties azion.json, keeping only the WAFs given: the ones
-// whose deletion failed.
-func (del *DeleteCmd) resetAzionJson(configDir string, remainingWAFs ...contracts.AzionJsonDataWAF) error {
+// resetAzionJson empties azion.json, keeping only the resources given: the
+// ones that could not be deleted.
+func (del *DeleteCmd) resetAzionJson(configDir string, remaining *contracts.AzionApplicationOptions) error {
 	wd, err := del.GetWorkDir()
 	if err != nil {
 		return err
@@ -454,8 +486,7 @@ func (del *DeleteCmd) resetAzionJson(configDir string, remainingWAFs ...contract
 		configPath = path.Join(wd, configDir, "azion.json")
 	}
 
-	azionJson := &contracts.AzionApplicationOptions{WAFs: remainingWAFs}
-	data, err := json.MarshalIndent(azionJson, "", "  ")
+	data, err := json.MarshalIndent(remaining, "", "  ")
 	if err != nil {
 		logger.Debug("Error marshaling azion.json", zap.Error(err))
 		return err
