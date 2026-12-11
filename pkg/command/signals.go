@@ -24,10 +24,10 @@ var killGracePeriod = 10 * time.Second
 // With ownGroup, cmd gets its own process group and the whole group is
 // signalled, which reaches every process it spawned; the group is given until
 // the grace period ends to be gone, even after cmd itself has exited.
-// Otherwise cmd stays in this process's group, as it has to under a terminal
-// (see needsOwnGroup): only cmd itself is signalled and it is up to it to stop
-// its children. SIGINT and SIGQUIT are left alone there, since Ctrl+C and
-// Ctrl+\ already reach the whole group.
+// Otherwise cmd stays in this process's group, which is the default (see
+// needsOwnGroup): only cmd itself is signalled and it is up to it to stop its
+// children. SIGINT and SIGQUIT are left alone there, since Ctrl+C and Ctrl+\
+// already reach the whole group.
 func runForwardingSignals(cmd *exec.Cmd, ownGroup bool) (os.Signal, error) {
 	forwarded := []os.Signal{syscall.SIGTERM, syscall.SIGHUP}
 	if ownGroup {
@@ -98,12 +98,22 @@ func waitForGroup(pgid int, signals <-chan os.Signal, deadline <-chan time.Time)
 	}
 }
 
+// isolateGroupEnv, set to "1", runs commands in their own process group when no
+// terminal is involved, so that a signal sent to the CLI alone reaches every
+// process they spawned. It is opt-in because whoever started the CLI may stop
+// it by killing the process group it was given: SIGKILL cannot be forwarded,
+// and a command in another group would be left running.
+const isolateGroupEnv = "AZIONCLI_ISOLATE_PROCESS_GROUP"
+
 // needsOwnGroup reports whether cmd should run in its own process group: only
-// when no terminal is involved. A command that reads from a terminal has to
-// stay in its foreground group to keep using it, and while this process has a
-// controlling terminal at all, even with stdin redirected, job control (Ctrl+Z)
-// only reaches what is in its group.
+// when isolateGroupEnv asks for it and no terminal is involved. A command that
+// reads from a terminal has to stay in its foreground group to keep using it,
+// and while this process has a controlling terminal at all, even with stdin
+// redirected, job control (Ctrl+Z) only reaches what is in its group.
 func needsOwnGroup(cmd *exec.Cmd) bool {
+	if os.Getenv(isolateGroupEnv) != "1" {
+		return false
+	}
 	if file, ok := cmd.Stdin.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
 		return false
 	}

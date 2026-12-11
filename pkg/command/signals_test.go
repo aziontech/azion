@@ -150,13 +150,23 @@ func TestRunForwardingSignals_KillsWhatOutlivesTheShell(t *testing.T) {
 }
 
 func TestNeedsOwnGroup(t *testing.T) {
-	// Without a terminal on stdin, it is the controlling terminal that decides.
-	cmd := exec.Command(SHELL, "-c", "true")
-	assert.Equal(t, !hasControllingTerminal(), needsOwnGroup(cmd))
-
 	devNull, err := os.Open(os.DevNull)
 	require.NoError(t, err)
 	defer devNull.Close()
-	cmd.Stdin = devNull
-	assert.Equal(t, !hasControllingTerminal(), needsOwnGroup(cmd))
+
+	withoutStdin := exec.Command(SHELL, "-c", "true")
+	redirected := exec.Command(SHELL, "-c", "true")
+	redirected.Stdin = devNull
+
+	// The command stays in the CLI's group unless asked otherwise.
+	for _, value := range []string{"", "0", "true"} {
+		t.Setenv(isolateGroupEnv, value)
+		assert.False(t, needsOwnGroup(withoutStdin), "%s=%q", isolateGroupEnv, value)
+		assert.False(t, needsOwnGroup(redirected), "%s=%q", isolateGroupEnv, value)
+	}
+
+	// When asked, it is the controlling terminal that decides.
+	t.Setenv(isolateGroupEnv, "1")
+	assert.Equal(t, !hasControllingTerminal(), needsOwnGroup(withoutStdin))
+	assert.Equal(t, !hasControllingTerminal(), needsOwnGroup(redirected))
 }

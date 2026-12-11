@@ -273,6 +273,9 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 		}
 	}
 
+	// The Function Instances that are gone, so that a Function kept in
+	// azion.json does not keep pointing at one of them.
+	deletedInstances := make(map[int64]bool)
 	if deleteApplication {
 		listOpts := &contracts.ListOptions{PageSize: 100}
 		for {
@@ -293,11 +296,12 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 				fnId := fn.GetId()
 				logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingFuncInstanceApp, fnName, fnId))
 				err := clientFuncInstance.Delete(ctx, azionJson.Application.ID, fnId)
-				if err != nil {
+				if err != nil && !isNotFoundError(err) {
 					errs = append(errs, fmt.Sprintf("Failed to delete Function Instance '%s' (ID: %d): %v", fnName, fnId, err))
 					logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Function Instance '%s': %v\n", fnName, err))
 					failCount++
 				} else {
+					deletedInstances[fnId] = true
 					successCount++
 				}
 			}
@@ -376,18 +380,34 @@ func (del *DeleteCmd) Run(fields *Fields) error {
 	}
 
 	if len(azionJson.Function) > 0 {
+		// azion.json can list one Function several times, once per instance:
+		// it is deleted once, and the outcome holds for every entry.
+		applicationGone := azionJson.Application.ID != 0 && remaining.Application.ID == 0
+		failedByID := make(map[int64]bool)
 		for _, fn := range azionJson.Function {
-			if fn.ID != 0 {
+			if fn.ID == 0 {
+				continue
+			}
+			failed, attempted := failedByID[fn.ID]
+			if !attempted {
 				logger.FInfo(del.Io.Out, fmt.Sprintf(msg.DeletingFunction, fn.Name, fn.ID))
 				err := clientFunc.Delete(ctx, fn.ID)
-				if err != nil && !isNotFoundError(err) {
+				failed = err != nil && !isNotFoundError(err)
+				failedByID[fn.ID] = failed
+				if failed {
 					errs = append(errs, fmt.Sprintf("Failed to delete Function '%s' (ID: %d): %v", fn.Name, fn.ID, err))
 					logger.FInfo(del.Io.Out, fmt.Sprintf("Failed to delete Function '%s': %v\n", fn.Name, err))
 					failCount++
-					remaining.Function = append(remaining.Function, fn)
 				} else {
 					successCount++
 				}
+			}
+			if failed {
+				// The instance went with its Application, or on its own.
+				if applicationGone || deletedInstances[fn.InstanceID] {
+					fn.InstanceID, fn.InstanceName = 0, ""
+				}
+				remaining.Function = append(remaining.Function, fn)
 			}
 		}
 	}

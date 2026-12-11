@@ -630,3 +630,63 @@ func TestConfigDelete_DeletesConnectorBeforeBucket(t *testing.T) {
 	assert.Equal(t, []string{"workspace/connectors/4444", "workspace/storage/buckets/test-bucket"}, order)
 	assert.Contains(t, stdout.String(), msg.DeleteSuccess)
 }
+
+// azion.json lists a Function once per instance. It is deleted once, and when
+// that fails every entry is kept, without the instance that went with the
+// Application.
+func TestConfigDelete_FunctionListedTwice(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		status int
+		want   []contracts.AzionJsonDataFunction
+	}{
+		{name: "deleted", status: 204, want: nil},
+		{name: "failed", status: 503, want: []contracts.AzionJsonDataFunction{
+			{ID: 5678, Name: "first"},
+			{ID: 5678, Name: "second"},
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			mock := &httpmock.Registry{}
+			for _, p := range []string{"request_rules", "response_rules", "cache_settings"} {
+				mock.Register(httpmock.REST("GET", "workspace/applications/1234/"+p), httpmock.StatusStringResponse(200, `{"count":0,"results":[]}`))
+			}
+			mock.Register(httpmock.REST("GET", "workspace/applications/1234/functions"),
+				httpmock.StatusStringResponse(200, `{"count":2,"results":[{"id":9012,"name":"first","function":5678},{"id":9013,"name":"second","function":5678}]}`))
+			mock.Register(httpmock.REST("DELETE", "workspace/applications/1234/functions/9012"), httpmock.StatusStringResponse(204, ""))
+			mock.Register(httpmock.REST("DELETE", "workspace/applications/1234/functions/9013"), httpmock.StatusStringResponse(204, ""))
+			mock.Register(httpmock.REST("DELETE", "workspace/applications/1234"), httpmock.StatusStringResponse(204, ""))
+			functionDeletes := 0
+			mock.Register(httpmock.REST("DELETE", "workspace/functions/5678"), func(req *http.Request) (*http.Response, error) {
+				functionDeletes++
+				return httpmock.StatusStringResponse(tt.status, "")(req)
+			})
+
+			f, _, _ := testutils.NewFactory(mock)
+			deleteCmd := NewDeleteCmd(f)
+			deleteCmd.GetAzion = func(string) (*contracts.AzionApplicationOptions, error) {
+				return &contracts.AzionApplicationOptions{
+					Application: contracts.AzionJsonDataApplication{ID: 1234, Name: "test-application"},
+					Function: []contracts.AzionJsonDataFunction{
+						{ID: 5678, Name: "first", InstanceID: 9012, InstanceName: "first"},
+						{ID: 5678, Name: "second", InstanceID: 9013, InstanceName: "second"},
+					},
+				}, nil
+			}
+			var written contracts.AzionApplicationOptions
+			deleteCmd.WriteFile = func(_ string, data []byte, _ fs.FileMode) error {
+				return json.Unmarshal(data, &written)
+			}
+			deleteCmd.GetWorkDir = mockGetWorkDirSuccess
+
+			cobraCmd := NewCobraCmd(deleteCmd)
+			cobraCmd.SetArgs([]string{"--force"})
+			_, err := cobraCmd.ExecuteC()
+
+			assert.Equal(t, tt.status != 204, err != nil)
+			assert.Equal(t, 1, functionDeletes, "the Function is deleted once")
+			assert.Equal(t, tt.want, written.Function)
+			assert.Zero(t, written.Application.ID)
+		})
+	}
+}
