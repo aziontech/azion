@@ -1,0 +1,16 @@
+{
+  "data": {
+    "id": 1337,
+    "name": "SUUPA_FUNCTION",
+    "last_editor": "someone@azion.com",
+    "last_modified": "2026-11-23T15:00:39Z",
+    "product_version": "1.0",
+    "runtime": "azion_js",
+    "execution_environment": "application",
+    "default_args": {},
+    "reference_count": 0,
+    "version_id": "F7A2B9C1",
+    "version_state": "draft",
+    "code": "async function handleRequest(request) {\n  return new Response(\"Hello World!\");\n}\n"
+  }
+}
