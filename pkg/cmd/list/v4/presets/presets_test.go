@@ -1,6 +1,7 @@
 package presets
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -62,6 +63,67 @@ func TestPresets_run(t *testing.T) {
 		assert.Contains(t, capturedCmd, "--loglevel=error --no-update-notifier")
 		assert.NotContains(t, capturedCmd, "CLEAN_OUTPUT_MODE")
 		assert.Contains(t, stdout.String(), "Fetching available presets")
+	})
+
+	t.Run("with --format json prints the presets captured from the bundler", func(t *testing.T) {
+		f, stdout, _ := testutils.NewFactory(&httpmock.Registry{})
+		f.Flags.Format = "json"
+
+		list := &ListCmd{
+			Io: f.IOStreams,
+			F:  f,
+			CommandRunner: func(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
+				if strings.Contains(comm, "presets ls") {
+					assert.Equal(t, []string{"CLEAN_OUTPUT_MODE=true"}, envVars)
+					return "angular\nastro\n\n  next\n", nil
+				}
+				return "1.0.0", nil
+			},
+			CommandRunInteractive: func(f *cmdutil.Factory, comm string) error {
+				t.Fatalf("CommandRunInteractive should not be called when --format is set")
+				return nil
+			},
+			Vulcan: newMockVulcan(nil),
+		}
+
+		cmd := NewCobraCmd(list, f)
+		cmd.SetArgs([]string{})
+
+		_, err := cmd.ExecuteC()
+		require.NoError(t, err)
+
+		var got struct {
+			Columns []string   `json:"columns"`
+			Lines   [][]string `json:"lines"`
+		}
+		require.NoError(t, json.Unmarshal(stdout.Bytes(), &got), "stdout must be valid JSON: %q", stdout.String())
+		assert.Equal(t, []string{"PRESET"}, got.Columns)
+		assert.Equal(t, [][]string{{"angular"}, {"astro"}, {"next"}}, got.Lines)
+	})
+
+	t.Run("with --format json propagates error from bundler invocation", func(t *testing.T) {
+		f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+		f.Flags.Format = "json"
+
+		list := &ListCmd{
+			Io: f.IOStreams,
+			F:  f,
+			CommandRunner: func(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
+				if strings.Contains(comm, "presets ls") {
+					return "", errors.New("bundler failed")
+				}
+				return "1.0.0", nil
+			},
+			CommandRunInteractive: func(f *cmdutil.Factory, comm string) error { return nil },
+			Vulcan:                newMockVulcan(nil),
+		}
+
+		cmd := NewCobraCmd(list, f)
+		cmd.SetArgs([]string{})
+
+		_, err := cmd.ExecuteC()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "bundler failed")
 	})
 
 	t.Run("propagates error from npm show @aziontech/bundler version", func(t *testing.T) {

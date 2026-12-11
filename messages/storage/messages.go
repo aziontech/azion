@@ -76,7 +76,7 @@ const (
 	EXAMPLE_CREATE_OBJECTS  = "$ azion create storage object --bucket-name 'mynewbucket' --object-key 'path/to/my/remote/file.txt' --source './local/file.txt'"
 	EXAMPLE_UPDATE_OBJECT   = "$ azion update storage object --bucket-name 'mybucket' --object-key 'path/index.html' --source './index.html'\n$ azion update storage object --help"
 	EXAMPLE_DESCRIBE        = "$ azion describe storage object --help"
-	EXAMPLE_DESCRIBE_OBJECT = "$ azion describe storage object --help\n$ azion describe storage object --bucket-name 'mybucket' --object-key 'test.json'\n$ azion describe storage object --bucket-name 'mybucket' --object-key 'test.json' --format json\n$ azion describe storage object --bucket-name 'mybucket' --object-key 'test.json' --out './tmp/test.json'"
+	EXAMPLE_DESCRIBE_OBJECT = "$ azion describe storage object --help\n$ azion describe storage object --bucket-name 'mybucket' --object-key 'test.json'\n$ azion describe storage object --bucket-name 'mybucket' --object-key 'test.json' --out './tmp/test.json'"
 	EXAMPLE_DELETE_OBJECTS  = "$ azion delete storage object --bucket-name 'bucket-name' --object-key 'path/index.html'\n$ azion delete storage object --help"
 )
 

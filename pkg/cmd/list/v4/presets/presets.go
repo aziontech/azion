@@ -1,12 +1,15 @@
 package presets
 
 import (
+	"strings"
+
 	"github.com/MakeNowJust/heredoc"
 	msg "github.com/aziontech/azion-cli/messages/list/presets"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/command"
 	"github.com/aziontech/azion-cli/pkg/iostreams"
 	"github.com/aziontech/azion-cli/pkg/logger"
+	"github.com/aziontech/azion-cli/pkg/output"
 	vulcanPkg "github.com/aziontech/azion-cli/pkg/vulcan"
 	"github.com/spf13/cobra"
 )
@@ -68,8 +71,32 @@ func (list *ListCmd) run() error {
 		return err
 	}
 
-	logger.FInfo(list.Io.Out, msg.GettingPresets)
+	flags := list.F.Flags
+	logger.FInfoFlags(list.Io.Out, msg.GettingPresets, flags.Format, flags.Out)
 
 	command := vul.Command("--loglevel=error --no-update-notifier", "presets ls", list.F)
-	return list.CommandRunInteractive(list.F, command)
+
+	// Without --format/--out the bundler writes straight to the terminal.
+	if len(flags.Format) == 0 && len(flags.Out) == 0 {
+		return list.CommandRunInteractive(list.F, command)
+	}
+
+	// With --format/--out the bundler's stdout is captured and rendered by the
+	// output package, so the presets end up in the formatted result.
+	out, err := list.CommandRunner(list.F, command, []string{"CLEAN_OUTPUT_MODE=true"})
+	if err != nil {
+		return err
+	}
+
+	listOut := output.ListOutput{}
+	listOut.Columns = []string{"PRESET"}
+	listOut.Out = list.Io.Out
+	listOut.Flags = flags
+	listOut.Lines = [][]string{}
+	for _, line := range strings.Split(out, "\n") {
+		if preset := strings.TrimSpace(line); preset != "" {
+			listOut.Lines = append(listOut.Lines, []string{preset})
+		}
+	}
+	return output.Print(&listOut)
 }

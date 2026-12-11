@@ -20,7 +20,7 @@ var (
 	DeployFlagHelp                       = "Displays more information about the deploy command"
 	DeployFlagAuto                       = "If sent, the entire flow of the command will be run without interruptions"
 	DeployFlagNoPrompt                   = "If sent, whenever the CLI would display an interactive prompt due to an error, it instead just returns the error"
-	DeployPropagation                    = "Your application is being deployed to all Azion Edge Locations and it might take a few minutes.\n"
+	DeployPropagation                    = "Your application is being deployed to the Azion global network and it might take a few minutes.\n"
 	SkipBucket                           = "Your project does not contain a '.edge/storage' folder. Skipping creation of bucket"
 	SkipUpload                           = "Your project does not contain a '.edge/storage' folder. Skipping upload of static files\n"
 	SkipUploadBuild                      = "Skipping the upload of static files: --skip-build was passed, so no new static files were generated\n"
