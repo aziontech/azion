@@ -18,6 +18,7 @@ type ListCmd struct {
 	Io                    *iostreams.IOStreams
 	F                     *cmdutil.Factory
 	CommandRunner         func(f *cmdutil.Factory, comm string, envVars []string) (string, error)
+	CommandRunCaptured    func(f *cmdutil.Factory, comm string, envVars []string) (string, error)
 	CommandRunInteractive func(f *cmdutil.Factory, comm string) error
 	Vulcan                func() *vulcanPkg.VulcanPkg
 }
@@ -28,6 +29,9 @@ func NewListCmd(f *cmdutil.Factory) *ListCmd {
 		F:  f,
 		CommandRunner: func(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
 			return command.CommandRunInteractiveWithOutput(f, comm, envVars)
+		},
+		CommandRunCaptured: func(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
+			return command.CommandRunCaptured(f, comm, envVars)
 		},
 		CommandRunInteractive: func(f *cmdutil.Factory, comm string) error {
 			return command.CommandRunInteractive(f, comm)
@@ -82,8 +86,9 @@ func (list *ListCmd) run() error {
 	}
 
 	// With --format/--out the bundler's stdout is captured and rendered by the
-	// output package, so the presets end up in the formatted result.
-	out, err := list.CommandRunner(list.F, command, []string{"CLEAN_OUTPUT_MODE=true"})
+	// output package, so the presets end up in the formatted result. It is
+	// captured even under --silent, or --out would write an empty list.
+	out, err := list.CommandRunCaptured(list.F, command, []string{"CLEAN_OUTPUT_MODE=true"})
 	if err != nil {
 		return err
 	}

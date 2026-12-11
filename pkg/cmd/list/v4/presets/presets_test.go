@@ -73,11 +73,12 @@ func TestPresets_run(t *testing.T) {
 			Io: f.IOStreams,
 			F:  f,
 			CommandRunner: func(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
-				if strings.Contains(comm, "presets ls") {
-					assert.Equal(t, []string{"CLEAN_OUTPUT_MODE=true"}, envVars)
-					return "angular\nastro\n\n  next\n", nil
-				}
 				return "1.0.0", nil
+			},
+			CommandRunCaptured: func(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
+				assert.Contains(t, comm, "presets ls")
+				assert.Equal(t, []string{"CLEAN_OUTPUT_MODE=true"}, envVars)
+				return "angular\nastro\n\n  next\n", nil
 			},
 			CommandRunInteractive: func(f *cmdutil.Factory, comm string) error {
 				t.Fatalf("CommandRunInteractive should not be called when --format is set")
@@ -109,10 +110,10 @@ func TestPresets_run(t *testing.T) {
 			Io: f.IOStreams,
 			F:  f,
 			CommandRunner: func(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
-				if strings.Contains(comm, "presets ls") {
-					return "", errors.New("bundler failed")
-				}
 				return "1.0.0", nil
+			},
+			CommandRunCaptured: func(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
+				return "", errors.New("bundler failed")
 			},
 			CommandRunInteractive: func(f *cmdutil.Factory, comm string) error { return nil },
 			Vulcan:                newMockVulcan(nil),

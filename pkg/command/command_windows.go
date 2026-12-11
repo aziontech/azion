@@ -117,6 +117,29 @@ func CommandRunInteractiveWithOutput(f *cmdutil.Factory, comm string, envVars []
 	return output, nil
 }
 
+// CommandRunCaptured runs a PowerShell command and returns its stdout, for
+// commands whose output is the data to be rendered rather than progress to be
+// shown. Unlike CommandRunInteractiveWithOutput it collects stdout even under
+// --silent, which only governs what the CLI itself prints, and it attaches no
+// stdin.
+func CommandRunCaptured(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
+	cmd := exec.Command(POWERSHELL, "-NoProfile", "-Command", comm)
+	if len(envVars) > 0 {
+		cmd.Env = os.Environ()
+		cmd.Env = append(cmd.Env, envVars...)
+	}
+
+	var stdoutBuffer bytes.Buffer
+	cmd.Stdout = &stdoutBuffer
+	cmd.Stderr = f.IOStreams.Err
+
+	if err := cmd.Run(); err != nil {
+		return "", err
+	}
+
+	return stdoutBuffer.String(), nil
+}
+
 // CommandRunInteractive runs a PowerShell command interactively.
 func CommandRunInteractive(f *cmdutil.Factory, comm string) error {
 	// Use PowerShell to execute the command
