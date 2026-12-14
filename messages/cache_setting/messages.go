@@ -53,9 +53,10 @@ var (
 
 // Used only by the v4 command tree.
 var (
-	FlagBrowserCacheBehavior = "Configures how the browser handles cached content: 'honor' or 'override'"
-	FlagBrowserCacheMaxAge   = "Defines how long content is cached by the web browser before it expires"
-	FlagTieredCachingEnabled = "Whether tiered caching is active or not"
+	FlagBrowserCacheSettingsFormerName = "Deprecated: use --browser-cache-behavior instead"
+	FlagBrowserCacheBehavior           = "Configures how the browser handles cached content: 'honor' or 'override'"
+	FlagBrowserCacheMaxAge             = "Defines how long content is cached by the web browser before it expires"
+	FlagTieredCachingEnabled           = "Whether tiered caching is active or not"
 )
 
 // Used only by the v3 command tree (bug-fix-only; see doc/plan.md).

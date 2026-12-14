@@ -1,6 +1,7 @@
 package cachesetting
 
 import (
+	"bytes"
 	"testing"
 
 	msg "github.com/aziontech/azion-cli/messages/cache_setting"
@@ -23,6 +24,7 @@ func TestBrowserCacheBehaviorFlag(t *testing.T) {
 		{name: "former name", args: []string{"--browser-cache-settings", "override", "--browser-cache-max-age", "60"}, behavior: "override", maxAge: 60},
 		{name: "current name, override without max age", args: []string{"--browser-cache-behavior", "override"}, wantErr: msg.ErrorBrowserMaximumTtlNotSent},
 		{name: "former name, override without max age", args: []string{"--browser-cache-settings", "override"}, wantErr: msg.ErrorBrowserMaximumTtlNotSent},
+		{name: "max age without a behavior", args: []string{"--browser-cache-max-age", "60"}, wantErr: msg.ErrorBrowserMaxAgeWithoutBehavior},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -54,4 +56,18 @@ func TestBrowserCacheNotSentWhenFlagAbsent(t *testing.T) {
 	request := api.RequestUpdate{}
 	require.NoError(t, createRequestFromFlags(cmd, fields, &request))
 	require.False(t, request.HasBrowserCache())
+}
+
+// Scripts that still use the former name read stdout as JSON: Cobra's
+// deprecation notice, which goes to stdout, must not be printed for it.
+func TestFormerFlagNamePrintsNothing(t *testing.T) {
+	var out bytes.Buffer
+	cmd := &cobra.Command{RunE: func(*cobra.Command, []string) error { return nil }}
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	addFlags(cmd.Flags(), &Fields{})
+	cmd.SetArgs([]string{"--browser-cache-settings", "honor"})
+
+	require.NoError(t, cmd.Execute())
+	require.Empty(t, out.String())
 }

@@ -58,6 +58,14 @@ type globals struct {
 
 func (fact *factoryRoot) persistentPreRunE(cmd *cobra.Command, _ []string) error {
 	fact.startTime = time.Now()
+
+	// The early pass can read another flag's value as --log-level
+	// (`--value -lsecret`), and Cobra leaves the variable as that pass set it.
+	// Only Cobra's reading counts: such a value must neither set the level nor
+	// be printed by the check below.
+	if flag := cmd.Flags().Lookup("log-level"); flag != nil && !flag.Changed {
+		fact.factory.LogLevel = flag.DefValue
+	}
 	logger.LogLevel(fact.factory.Logger)
 	fact.logAPIVersionSource()
 

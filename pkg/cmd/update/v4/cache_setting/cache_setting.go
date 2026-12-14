@@ -139,9 +139,10 @@ func addFlags(flags *pflag.FlagSet, fields *Fields) {
 	flags.StringVar(&fields.Name, "name", "", msg.FlagName)
 	flags.StringVar(&fields.browserCacheBehavior, "browser-cache-behavior", "honor", msg.FlagBrowserCacheBehavior)
 	// The flag's former name, kept so existing scripts keep working; create
-	// cache-setting has always called it --browser-cache-behavior.
-	flags.StringVar(&fields.browserCacheBehavior, "browser-cache-settings", "honor", msg.FlagBrowserCacheBehavior)
-	_ = flags.MarkDeprecated("browser-cache-settings", "use --browser-cache-behavior instead")
+	// cache-setting has always called it --browser-cache-behavior. It is not
+	// marked deprecated in Cobra, which would print a warning to stdout ahead
+	// of the --format json output of every script that still uses it.
+	flags.StringVar(&fields.browserCacheBehavior, "browser-cache-settings", "honor", msg.FlagBrowserCacheSettingsFormerName)
 	flags.StringSliceVar(&fields.queryStringFields, "query-string-fields", []string{}, msg.FlagQueryStringFields)
 	flags.StringSliceVar(&fields.cookieNames, "cookie-names", []string{}, msg.FlagCookieNames)
 	flags.StringVar(&fields.cacheByCookies, "cache-by-cookies", "ignore", msg.FlagCacheByCookiesEnabled)
@@ -156,7 +157,13 @@ func addFlags(flags *pflag.FlagSet, fields *Fields) {
 
 func createRequestFromFlags(cmd *cobra.Command, fields *Fields, request *api.RequestUpdate) error {
 	request.SetName(fields.Name)
-	if cmd.Flags().Changed("browser-cache-behavior") || cmd.Flags().Changed("browser-cache-settings") {
+	hasBrowserCacheBehavior := cmd.Flags().Changed("browser-cache-behavior") || cmd.Flags().Changed("browser-cache-settings")
+	// The API takes the max age together with the behavior; sent alone it
+	// would be dropped from the request and the update reported as done.
+	if cmd.Flags().Changed("browser-cache-max-age") && !hasBrowserCacheBehavior {
+		return msg.ErrorBrowserMaxAgeWithoutBehavior
+	}
+	if hasBrowserCacheBehavior {
 		if fields.browserCacheBehavior == "override" && !cmd.Flags().Changed("browser-cache-max-age") {
 			return msg.ErrorBrowserMaximumTtlNotSent
 		}

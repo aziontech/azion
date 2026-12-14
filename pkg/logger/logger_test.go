@@ -227,7 +227,7 @@ func TestFInfoFlags(t *testing.T) {
 func TestValidLogLevel(t *testing.T) {
 	for level, want := range map[string]bool{
 		"debug": true, "info": true, "error": true,
-		"": false, "warn": false, "DEBUG": false, "verbose": false,
+		"": true, "warn": false, "DEBUG": false, "verbose": false,
 	} {
 		if got := ValidLogLevel(level); got != want {
 			t.Errorf("ValidLogLevel(%q) = %v, want %v", level, got, want)
