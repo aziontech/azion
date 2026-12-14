@@ -99,7 +99,7 @@ func PrintTable(cmd *cobra.Command, f *cmdutil.Factory, list *ListCmd, opts *con
 	listOut.Flags = f.Flags
 
 	if opts.Details {
-		listOut.Columns = []string{"ID", "CURRENT", "EDGE APPLICATION", "EDGE FIREWALL"}
+		listOut.Columns = []string{"ID", "CURRENT", "APPLICATION", "FIREWALL"}
 	}
 
 	if response == nil || len(response.Results) == 0 {

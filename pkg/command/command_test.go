@@ -319,3 +319,48 @@ func TestRunCommandWithOutput(t *testing.T) {
 		})
 	}
 }
+
+func TestCommandRunCaptured(t *testing.T) {
+	newFactory := func(silent bool, stderr *bytes.Buffer) *cmdutil.Factory {
+		return &cmdutil.Factory{
+			IOStreams: &iostreams.IOStreams{
+				In:  os.Stdin,
+				Out: &bytes.Buffer{},
+				Err: stderr,
+			},
+			Flags: cmdutil.Flags{Logger: logger.Logger{Silent: silent}},
+		}
+	}
+
+	t.Run("captures stdout", func(t *testing.T) {
+		out, err := CommandRunCaptured(newFactory(false, &bytes.Buffer{}), "echo captured", nil)
+		require.NoError(t, err)
+		require.Equal(t, "captured\n", out)
+	})
+
+	t.Run("captures stdout under --silent", func(t *testing.T) {
+		out, err := CommandRunCaptured(newFactory(true, &bytes.Buffer{}), "echo captured", nil)
+		require.NoError(t, err)
+		require.Equal(t, "captured\n", out)
+	})
+
+	t.Run("passes environment variables", func(t *testing.T) {
+		out, err := CommandRunCaptured(newFactory(false, &bytes.Buffer{}), "echo $CAPTURED_VAR", []string{"CAPTURED_VAR=value"})
+		require.NoError(t, err)
+		require.Equal(t, "value\n", out)
+	})
+
+	t.Run("keeps stderr out of the captured output", func(t *testing.T) {
+		stderr := &bytes.Buffer{}
+		out, err := CommandRunCaptured(newFactory(false, stderr), "echo data; echo warning >&2", nil)
+		require.NoError(t, err)
+		require.Equal(t, "data\n", out)
+		require.Equal(t, "warning\n", stderr.String())
+	})
+
+	t.Run("returns the command error", func(t *testing.T) {
+		out, err := CommandRunCaptured(newFactory(false, &bytes.Buffer{}), "echo partial; exit 3", nil)
+		require.Error(t, err)
+		require.Empty(t, out)
+	})
+}

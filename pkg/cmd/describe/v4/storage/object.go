@@ -24,8 +24,8 @@ func NewObject(f *cmdutil.Factory) *cobra.Command {
 	}
 	cmd := &cobra.Command{
 		Use:           msg.USAGE_OBJECTS,
-		Short:         "",
-		Long:          "",
+		Short:         msg.SHORT_DESCRIPTION_DESCRIBE_OBJECT,
+		Long:          msg.LONG_DESCRIPTION_DESCRIBE_OBJECT,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Example:       heredoc.Doc(msg.EXAMPLE_DESCRIBE_OBJECT),
@@ -69,7 +69,7 @@ func (f *Fields) RunE(cmd *cobra.Command, args []string) error {
 }
 
 func (f *Fields) AddFlags(flags *pflag.FlagSet) {
-	flags.StringVar(&f.BucketName, "bucket-name", "", "")
-	flags.StringVar(&f.ObjectKey, "object-key", "", "")
-	flags.BoolP("help", "h", false, "")
+	flags.StringVar(&f.BucketName, "bucket-name", "", msg.FLAG_NAME_BUCKET)
+	flags.StringVar(&f.ObjectKey, "object-key", "", msg.FLAG_OBJECT_KEY_OBJECT)
+	flags.BoolP("help", "h", false, msg.FLAG_HELP_DESCRIBE_OBJECT)
 }
