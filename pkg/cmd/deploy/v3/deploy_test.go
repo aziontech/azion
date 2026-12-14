@@ -412,8 +412,8 @@ func TestCheckToken(t *testing.T) {
 		{
 			name:        "Token validation fails",
 			tokenValue:  "test-token",
-			validateErr: errors.New("Token was not provided; the CLI uses a previous stored token if it was configured. You must provide a valid token, or create a new one, and configure it to use with the CLI. Manage your personal tokens on RTM using the Account Menu > Personal Tokens and configure the token again with the command 'azion -t <token>'"),
-			expectError: errors.New("Token was not provided; the CLI uses a previous stored token if it was configured. You must provide a valid token, or create a new one, and configure it to use with the CLI. Manage your personal tokens on RTM using the Account Menu > Personal Tokens and configure the token again with the command 'azion -t <token>'"),
+			validateErr: errors.New("Token was not provided; the CLI uses a previous stored token if it was configured. You must provide a valid token, or create a new one, and configure it to use with the CLI. Manage your personal tokens on Azion Console using the Account Menu > Personal Tokens and configure the token again with the command 'azion -t <token>'"),
+			expectError: errors.New("Token was not provided; the CLI uses a previous stored token if it was configured. You must provide a valid token, or create a new one, and configure it to use with the CLI. Manage your personal tokens on Azion Console using the Account Menu > Personal Tokens and configure the token again with the command 'azion -t <token>'"),
 		},
 	}
 

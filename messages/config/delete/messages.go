@@ -13,6 +13,10 @@ const (
 	DeleteSuccess      = "All remote resources deleted successfully\n"
 	ResettingConfig    = "Resetting azion.json to initial state\n"
 	ConfigResetSuccess = "azion.json has been reset to initial state\n"
+	// The resources that are still in the account stay in azion.json.
+	ConfigResetKeptFailed = "azion.json now lists only the resources that could not be deleted. Run the command again to retry\n"
+	SkippedApplication    = "Skipped Application '%s' (ID: %d): its Workload could not be deleted"
+	SkippedFirewall       = "Skipped Firewall '%s' (ID: %d): the Workload could not be deleted"
 
 	// Resource deletion messages
 	DeletingRulesEngineApp  = "Deleting Rules Engine (Application) rule '%s' (ID: %d)\n"

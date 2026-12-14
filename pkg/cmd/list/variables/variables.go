@@ -61,7 +61,7 @@ func NewCobraCmd(list *ListCmd, f *cmdutil.Factory) *cobra.Command {
 	}
 
 	cmd.Flags().BoolVar(&opts.Details, "details", false, general.ApiListFlagDetails)
-	cmd.Flags().BoolVar(&list.Dump, "dump", false, "")
+	cmd.Flags().BoolVar(&list.Dump, "dump", false, msg.VariablesListFlagDump)
 	cmd.Flags().BoolP("help", "h", false, msg.VariablesListHelpFlag)
 
 	return cmd

@@ -49,9 +49,9 @@ func NewCobraCmd(describe *DescribeCmd, f *cmdutil.Factory) *cobra.Command {
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
 		$ azion describe personal-token --help
-		$ azion describe personal-token --personal-token-id 12345  
-		$ azion describe personal-token --personal-token-id 12345 --format json
-		$ azion describe personal-token --personal-token-id 12345 --out "./tmp/test.json"
+		$ azion describe personal-token --id 1234-123-321
+		$ azion describe personal-token --id 1234-123-321 --format json
+		$ azion describe personal-token --id 1234-123-321 --out "./tmp/test.json"
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !cmd.Flags().Changed("id") {

@@ -15,6 +15,7 @@ var (
 	VariablesListShortDescription = "Displays your variables in a list"
 	VariablesListLongDescription  = "Displays all your environment variables and secrets in a list"
 	VariablesListHelpFlag         = "Displays more information about the list subcommand"
+	VariablesListFlagDump         = "Writes the variables to a .env file in the current directory, replacing it if it exists, instead of listing them"
 	VariablesDump                 = "Variables file (.env) dumped successfully"
 
 	// [ delete ]

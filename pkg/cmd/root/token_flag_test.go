@@ -175,3 +175,41 @@ func TestSchedulesRunPerAccountAroundTheTokenFlag(t *testing.T) {
 		})
 	}
 }
+
+// A value of another flag that the early pass reads as --log-level is not the
+// level: it may be a secret, so it is neither applied nor reported as invalid.
+func TestLogLevelReadFromAnotherFlagsValueIsIgnored(t *testing.T) {
+	for _, args := range [][]string{
+		{"--object-key", "-lsup3rsecret"},
+		{"--object-key", "--log-level=sup3rsecret"},
+	} {
+		f := &cmdutil.Factory{Config: viper.New(), IOStreams: &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}}}
+		fact := &factoryRoot{
+			factory:           f,
+			doPreCommandCheck: func(*cobra.Command, *factoryRoot) error { return nil },
+			execSchedules:     func(*cmdutil.Factory) {},
+		}
+
+		require.NoError(t, fact.persistentPreRunE(parseLikeCLI(t, fact, args...), nil), "%v", args)
+		assert.Equal(t, "info", f.LogLevel, "%v", args)
+	}
+}
+
+func TestLogLevelFlag(t *testing.T) {
+	for level, valid := range map[string]bool{"debug": true, "info": true, "error": true, "": true, "warn": false, "DEBUG": false} {
+		f := &cmdutil.Factory{Config: viper.New(), IOStreams: &iostreams.IOStreams{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}}}
+		fact := &factoryRoot{
+			factory:           f,
+			doPreCommandCheck: func(*cobra.Command, *factoryRoot) error { return nil },
+			execSchedules:     func(*cmdutil.Factory) {},
+		}
+
+		err := fact.persistentPreRunE(parseLikeCLI(t, fact, "--log-level="+level), nil)
+		if valid {
+			require.NoError(t, err, "%q", level)
+			continue
+		}
+		require.Error(t, err, "%q", level)
+		assert.Contains(t, err.Error(), "Invalid --log-level")
+	}
+}

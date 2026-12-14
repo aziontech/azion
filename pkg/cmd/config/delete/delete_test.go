@@ -393,7 +393,7 @@ func TestResetAzionJson(t *testing.T) {
 			deleteCmd.WriteFile = tt.mockWriteFile
 			deleteCmd.GetWorkDir = tt.mockWorkDir
 
-			err := deleteCmd.resetAzionJson("azion")
+			err := deleteCmd.resetAzionJson("azion", &contracts.AzionApplicationOptions{})
 			if tt.expectError {
 				require.Error(t, err)
 			} else {
@@ -465,4 +465,228 @@ func TestConfigDelete_KeepsWAFThatFailedToDelete(t *testing.T) {
 	_, err := cobraCmd.ExecuteC()
 	require.Error(t, err)
 	assert.Equal(t, []contracts.AzionJsonDataWAF{{Id: 8, Name: "stuck"}}, written.WAFs)
+}
+
+// registerProjectMocks answers every call config delete makes for
+// mockGetAzionJsonWithoutBucket, recording the order of the deletions.
+// overrides replaces the status of the DELETE on the given path.
+func registerProjectMocks(mock *httpmock.Registry, order *[]string, overrides map[string]int) {
+	lists := map[string]string{
+		"workspace/applications/1234/request_rules":  `{"count":1,"results":[{"id":3456,"name":"test-rule","active":true}]}`,
+		"workspace/applications/1234/response_rules": `{"count":0,"results":[]}`,
+		"workspace/firewalls/2222/request_rules":     `{"count":1,"results":[{"id":3333,"name":"test-fw-rule","active":true}]}`,
+		"workspace/applications/1234/functions":      `{"count":1,"results":[{"id":9012,"name":"test-instance","function":5678}]}`,
+		"workspace/applications/1234/cache_settings": `{"count":1,"results":[{"id":7890,"name":"test-cache-setting"}]}`,
+	}
+	for p, body := range lists {
+		mock.Register(httpmock.REST("GET", p), httpmock.StatusStringResponse(200, body))
+	}
+	for _, p := range []string{
+		"workspace/applications/1234/request_rules/3456",
+		"workspace/firewalls/2222/request_rules/3333",
+		"workspace/applications/1234/functions/9012",
+		"workspace/applications/1234/cache_settings/7890",
+		"workspace/applications/1234",
+		"workspace/functions/5678",
+		"workspace/workloads/1111",
+		"workspace/firewalls/2222",
+		"workspace/connectors/4444",
+	} {
+		status := 204
+		if s, ok := overrides[p]; ok {
+			status = s
+		}
+		mock.Register(httpmock.REST("DELETE", p), func(req *http.Request) (*http.Response, error) {
+			*order = append(*order, p)
+			return httpmock.StatusStringResponse(status, "")(req)
+		})
+	}
+}
+
+func runDelete(t *testing.T, mock *httpmock.Registry) (written contracts.AzionApplicationOptions, out string, err error) {
+	t.Helper()
+	f, stdout, _ := testutils.NewFactory(mock)
+	deleteCmd := NewDeleteCmd(f)
+	deleteCmd.GetAzion = mockGetAzionJsonWithoutBucket
+	deleteCmd.WriteFile = func(_ string, data []byte, _ fs.FileMode) error {
+		return json.Unmarshal(data, &written)
+	}
+	deleteCmd.GetWorkDir = mockGetWorkDirSuccess
+
+	cobraCmd := NewCobraCmd(deleteCmd)
+	cobraCmd.SetArgs([]string{"--force"})
+	_, err = cobraCmd.ExecuteC()
+	return written, stdout.String(), err
+}
+
+// The Workload points at the Application and the Firewall, so it has to be
+// deleted before either of them, and before their rules are taken apart.
+func TestConfigDelete_DeletesWorkloadFirst(t *testing.T) {
+	mock := &httpmock.Registry{}
+	var order []string
+	registerProjectMocks(mock, &order, nil)
+
+	written, out, err := runDelete(t, mock)
+	require.NoError(t, err)
+	require.NotEmpty(t, order)
+	assert.Equal(t, "workspace/workloads/1111", order[0])
+	assert.Contains(t, out, msg.DeleteSuccess)
+	assert.Equal(t, contracts.AzionApplicationOptions{}, written)
+}
+
+// A resource whose deletion fails is still in the account, so azion.json
+// keeps it for the next run; what was deleted is dropped.
+func TestConfigDelete_KeepsResourcesThatFailedToDelete(t *testing.T) {
+	mock := &httpmock.Registry{}
+	var order []string
+	registerProjectMocks(mock, &order, map[string]int{
+		"workspace/applications/1234": 503,
+		"workspace/functions/5678":    503,
+		"workspace/connectors/4444":   404, // already gone: nothing to keep
+	})
+
+	written, out, err := runDelete(t, mock)
+	require.Error(t, err)
+	assert.Equal(t, int64(1234), written.Application.ID)
+	require.Len(t, written.Function, 1)
+	assert.Equal(t, int64(5678), written.Function[0].ID)
+	assert.Zero(t, written.Workloads.Id)
+	assert.Empty(t, written.Firewalls)
+	assert.Empty(t, written.Connectors)
+	assert.Contains(t, out, msg.ConfigResetKeptFailed)
+}
+
+// While the Workload is still there, the Application and the Firewall it
+// serves from are left untouched and stay in azion.json with it.
+func TestConfigDelete_WorkloadFailureKeepsApplicationAndFirewalls(t *testing.T) {
+	mock := &httpmock.Registry{}
+	var order []string
+	registerProjectMocks(mock, &order, map[string]int{"workspace/workloads/1111": 503})
+
+	written, _, err := runDelete(t, mock)
+	require.Error(t, err)
+	assert.Equal(t, []string{"workspace/workloads/1111", "workspace/functions/5678", "workspace/connectors/4444"}, order)
+	assert.Equal(t, int64(1111), written.Workloads.Id)
+	assert.Equal(t, int64(1234), written.Application.ID)
+	require.Len(t, written.Firewalls, 1)
+	assert.Equal(t, int64(2222), written.Firewalls[0].Id)
+	assert.Empty(t, written.Function)
+}
+
+// What a failed run leaves in azion.json is enough for the next run to act
+// on, even when it is only a bucket or a connector.
+func TestConfigDelete_RetriesConnectorLeftByFailedRun(t *testing.T) {
+	mock := &httpmock.Registry{}
+	deleted := false
+	mock.Register(httpmock.REST("DELETE", "workspace/connectors/4444"), func(req *http.Request) (*http.Response, error) {
+		deleted = true
+		return httpmock.StatusStringResponse(204, "")(req)
+	})
+
+	f, _, _ := testutils.NewFactory(mock)
+	deleteCmd := NewDeleteCmd(f)
+	deleteCmd.GetAzion = func(string) (*contracts.AzionApplicationOptions, error) {
+		return &contracts.AzionApplicationOptions{
+			Connectors: []contracts.AzionJsonDataConnectors{{Id: 4444, Name: "test-connector"}},
+		}, nil
+	}
+	deleteCmd.WriteFile = mockWriteFileSuccess
+	deleteCmd.GetWorkDir = mockGetWorkDirSuccess
+
+	cobraCmd := NewCobraCmd(deleteCmd)
+	cobraCmd.SetArgs([]string{"--force"})
+	_, err := cobraCmd.ExecuteC()
+	require.NoError(t, err)
+	assert.True(t, deleted, "the connector delete endpoint was not called")
+}
+
+// A Storage Connector points at the bucket, so the bucket can only be deleted
+// after it.
+func TestConfigDelete_DeletesConnectorBeforeBucket(t *testing.T) {
+	mock := &httpmock.Registry{}
+	var order []string
+	for _, p := range []string{"workspace/storage/buckets/test-bucket", "workspace/connectors/4444"} {
+		mock.Register(httpmock.REST("DELETE", p), func(req *http.Request) (*http.Response, error) {
+			order = append(order, p)
+			return httpmock.StatusStringResponse(204, "")(req)
+		})
+	}
+
+	f, stdout, _ := testutils.NewFactory(mock)
+	deleteCmd := NewDeleteCmd(f)
+	deleteCmd.GetAzion = func(string) (*contracts.AzionApplicationOptions, error) {
+		return &contracts.AzionApplicationOptions{
+			Bucket:     "test-bucket",
+			Connectors: []contracts.AzionJsonDataConnectors{{Id: 4444, Name: "test-connector"}},
+		}, nil
+	}
+	deleteCmd.WriteFile = mockWriteFileSuccess
+	deleteCmd.GetWorkDir = mockGetWorkDirSuccess
+
+	cobraCmd := NewCobraCmd(deleteCmd)
+	cobraCmd.SetArgs([]string{"--force"})
+	_, err := cobraCmd.ExecuteC()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"workspace/connectors/4444", "workspace/storage/buckets/test-bucket"}, order)
+	assert.Contains(t, stdout.String(), msg.DeleteSuccess)
+}
+
+// azion.json lists a Function once per instance. It is deleted once, and when
+// that fails every entry is kept, without the instance that went with the
+// Application.
+func TestConfigDelete_FunctionListedTwice(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		status int
+		want   []contracts.AzionJsonDataFunction
+	}{
+		{name: "deleted", status: 204, want: nil},
+		{name: "failed", status: 503, want: []contracts.AzionJsonDataFunction{
+			{ID: 5678, Name: "first"},
+			{ID: 5678, Name: "second"},
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			mock := &httpmock.Registry{}
+			for _, p := range []string{"request_rules", "response_rules", "cache_settings"} {
+				mock.Register(httpmock.REST("GET", "workspace/applications/1234/"+p), httpmock.StatusStringResponse(200, `{"count":0,"results":[]}`))
+			}
+			mock.Register(httpmock.REST("GET", "workspace/applications/1234/functions"),
+				httpmock.StatusStringResponse(200, `{"count":2,"results":[{"id":9012,"name":"first","function":5678},{"id":9013,"name":"second","function":5678}]}`))
+			mock.Register(httpmock.REST("DELETE", "workspace/applications/1234/functions/9012"), httpmock.StatusStringResponse(204, ""))
+			mock.Register(httpmock.REST("DELETE", "workspace/applications/1234/functions/9013"), httpmock.StatusStringResponse(204, ""))
+			mock.Register(httpmock.REST("DELETE", "workspace/applications/1234"), httpmock.StatusStringResponse(204, ""))
+			functionDeletes := 0
+			mock.Register(httpmock.REST("DELETE", "workspace/functions/5678"), func(req *http.Request) (*http.Response, error) {
+				functionDeletes++
+				return httpmock.StatusStringResponse(tt.status, "")(req)
+			})
+
+			f, _, _ := testutils.NewFactory(mock)
+			deleteCmd := NewDeleteCmd(f)
+			deleteCmd.GetAzion = func(string) (*contracts.AzionApplicationOptions, error) {
+				return &contracts.AzionApplicationOptions{
+					Application: contracts.AzionJsonDataApplication{ID: 1234, Name: "test-application"},
+					Function: []contracts.AzionJsonDataFunction{
+						{ID: 5678, Name: "first", InstanceID: 9012, InstanceName: "first"},
+						{ID: 5678, Name: "second", InstanceID: 9013, InstanceName: "second"},
+					},
+				}, nil
+			}
+			var written contracts.AzionApplicationOptions
+			deleteCmd.WriteFile = func(_ string, data []byte, _ fs.FileMode) error {
+				return json.Unmarshal(data, &written)
+			}
+			deleteCmd.GetWorkDir = mockGetWorkDirSuccess
+
+			cobraCmd := NewCobraCmd(deleteCmd)
+			cobraCmd.SetArgs([]string{"--force"})
+			_, err := cobraCmd.ExecuteC()
+
+			assert.Equal(t, tt.status != 204, err != nil)
+			assert.Equal(t, 1, functionDeletes, "the Function is deleted once")
+			assert.Equal(t, tt.want, written.Function)
+			assert.Zero(t, written.Application.ID)
+		})
+	}
 }
