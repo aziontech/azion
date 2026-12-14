@@ -1,0 +1,13 @@
+{
+  "data": {
+    "id": 1337,
+    "name": "marketplace-function",
+    "runtime": "azion_js",
+    "execution_environment": "application",
+    "vendor": "Azion",
+    "version": "1.2.0",
+    "version_id": "F7A2B9C1",
+    "version_state": "ready",
+    "code": "secret code"
+  }
+}

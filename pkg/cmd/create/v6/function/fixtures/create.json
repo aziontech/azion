@@ -1,0 +1,6 @@
+{
+  "name": "SUUPA_FUNCTION",
+  "code": "async function handleRequest(request) {\n  return new Response(\"Hello World!\");\n}\n",
+  "execution_environment": "firewall",
+  "default_args": { "key": "value" }
+}
