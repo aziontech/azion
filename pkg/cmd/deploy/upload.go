@@ -26,6 +26,13 @@ var (
 	Retries int64
 )
 
+// isGitMetadata reports whether path is a ".git" entry: the repository
+// directory, or the ".git" file a worktree or submodule uses to point at it.
+// The name is matched exactly, so ".github" and ".gitignore" are kept.
+func isGitMetadata(path string) bool {
+	return filepath.Base(path) == ".git"
+}
+
 // FileInfo represents a file's metadata without the file handle
 type FileInfo struct {
 	Path         string
@@ -54,6 +61,18 @@ func CollectFileInfos(pathStatic string, cmd *DeployCmd) ([]FileInfo, error) {
 		if resolvedInfo.IsDir() && strings.Contains(path, "node_modules") {
 			logger.Debug("Skipping directory: " + path)
 			return filepath.SkipDir
+		}
+
+		// Never ship the git metadata: it holds the project's history, remotes
+		// and possibly credentials, none of which the workload serves.
+		if isGitMetadata(path) {
+			logger.Debug("Skipping git metadata: " + path)
+			// Use the walked entry, not the resolved one: SkipDir on a symlink
+			// (a non-directory to Walk) would skip the rest of its parent.
+			if info.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
 		}
 
 		// Process files only
