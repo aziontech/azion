@@ -20,6 +20,16 @@ type Logger struct {
 	LogLevel string `json:"-" yaml:"-" toml:"-"`
 }
 
+// ValidLogLevel reports whether level is one LogLevel knows, or empty, which
+// stands for the default. LogLevel itself treats any other value as "info".
+func ValidLogLevel(level string) bool {
+	switch level {
+	case "", "debug", "info", "error":
+		return true
+	}
+	return false
+}
+
 func LogLevel(logger Logger) {
 	switch {
 	case logger.Debug:

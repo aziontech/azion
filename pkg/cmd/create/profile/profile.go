@@ -37,9 +37,11 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
-        $ azion create profile --file "create.toml"
-		$ azion create profile"
-        `),
+		$ azion create profile
+		$ azion create profile --name "my-profile"
+		$ azion create profile --name "my-profile" --personal-token "azionxxxxx"
+		$ azion create profile --name "my-profile" --file "create.toml"
+		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := &token.Settings{}
 			if !cmd.Flags().Changed("name") {

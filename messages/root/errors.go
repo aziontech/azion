@@ -16,6 +16,8 @@ var (
 	// folder.
 	ErrorInvalidProfileName = "The --config folder names its active profile %q, which is not a valid profile name. A profile name must be a single folder name, without path separators or '..'"
 	// ErrorUnsafeProfilePath takes the path inside the --config folder.
-	ErrorUnsafeProfilePath   = "The --config folder holds %s as a link or a special file. Profile folders and their settings must be real folders and files inside it"
+	ErrorUnsafeProfilePath = "The --config folder holds %s as a link or a special file. Profile folders and their settings must be real folders and files inside it"
+	// ErrorInvalidLogLevel takes the value given to --log-level.
+	ErrorInvalidLogLevel     = "Invalid --log-level %q. The value must be 'debug', 'info' or 'error'"
 	ErrorAmbiguousGlobalFlag = "The --%[1]s flag could not be read unambiguously: it may be the value of another flag. Pass a value to every flag that needs one, or put --%[1]s before the command"
 )

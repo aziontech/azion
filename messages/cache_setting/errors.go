@@ -19,8 +19,9 @@ var (
 
 // Used only by the v4 command tree.
 var (
-	ErrorTieredCachingFlag   = errors.New("Invalid --tiered-caching-enabled flag provided. The value must be either 'true' or 'false'. Run the command 'azion <command> <subcommand> --help' to display more information and try again.")
-	ErrorUpdateCacheSettings = errors.New("Failed to update the Cache Settings configuration: %s. Check your settings and try again. If the error persists, contact Azion support.")
+	ErrorTieredCachingFlag            = errors.New("Invalid --tiered-caching-enabled flag provided. The value must be either 'true' or 'false'. Run the command 'azion <command> <subcommand> --help' to display more information and try again.")
+	ErrorBrowserMaxAgeWithoutBehavior = errors.New("The --browser-cache-max-age flag must be sent together with --browser-cache-behavior. Run the command 'azion update cache-setting --help' to display more information and try again.")
+	ErrorUpdateCacheSettings          = errors.New("Failed to update the Cache Settings configuration: %s. Check your settings and try again. If the error persists, contact Azion support.")
 )
 
 // Used only by the v3 command tree (bug-fix-only; see doc/plan.md).

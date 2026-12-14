@@ -51,5 +51,5 @@ var (
 var (
 	// general
 	Usage                    = "function"
-	FlagExecutionEnvironment = "Either 'edge_application' or 'edge_firewall'"
+	FlagExecutionEnvironment = "The function's execution environment: 'application' or 'firewall'"
 )
