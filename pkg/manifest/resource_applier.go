@@ -228,14 +228,15 @@ func (rc *ResourceContext) runConfigReplace(originalName, newName string) error 
 		zap.String("originalName", originalName),
 		zap.String("newName", newName))
 
-	replacementsArg, err := vulcanPkg.ReplacementsArg(map[string]string{originalName: newName})
+	// The command below runs with sh -c on every platform, so the options are
+	// quoted for sh and not for the shell pkg/command would pick.
+	args, err := vulcanPkg.ConfigReplaceArgsForSH(map[string]string{originalName: newName}, rc.ConfigFile)
 	if err != nil {
 		return err
 	}
 
 	vul := vulcanPkg.For(rc.Factory)
-	cmdStr := "config replace" + replacementsArg + vulcanPkg.ConfigFileArg(rc.ConfigFile)
-	command := vul.Command("", cmdStr, rc.Factory)
+	command := vul.Command("", "config replace"+args, rc.Factory)
 	logger.Debug("Running the following command", zap.Any("Command", command))
 
 	cmd := exec.Command("sh", "-c", command)

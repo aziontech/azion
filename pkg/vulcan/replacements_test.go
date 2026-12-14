@@ -90,3 +90,24 @@ func TestQuoteFor(t *testing.T) {
 		})
 	}
 }
+
+// TestConfigReplaceArgsForSH checks that both options are quoted for sh, the
+// shell the manifest applier runs them with, whatever the platform is.
+func TestConfigReplaceArgsForSH(t *testing.T) {
+	got, err := ConfigReplaceArgsForSH(map[string]string{"it's": "a\u2019b"}, "azion.O'Brien.ts")
+	if err != nil {
+		t.Fatalf("ConfigReplaceArgsForSH() error = %v", err)
+	}
+	want := ` --replacements '{"it'\''s":"a` + "\u2019" + `b"}' --config-file 'azion.O'\''Brien.ts'`
+	if got != want {
+		t.Errorf("ConfigReplaceArgsForSH() = %s, want %s", got, want)
+	}
+
+	got, err = ConfigReplaceArgsForSH(map[string]string{"a": "b"}, "")
+	if err != nil {
+		t.Fatalf("ConfigReplaceArgsForSH() error = %v", err)
+	}
+	if want := ` --replacements '{"a":"b"}'`; got != want {
+		t.Errorf("ConfigReplaceArgsForSH() without config file = %s, want %s", got, want)
+	}
+}

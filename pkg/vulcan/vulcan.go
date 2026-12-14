@@ -233,12 +233,17 @@ func checkVulcanMajor(currentVersion string, f *cmdutil.Factory, vulcan *VulcanP
 }
 
 // ConfigFileArg returns the --config-file option for the bundler, or an empty
-// string when no config file was given. The path is single-quoted for sh -c.
+// string when no config file was given. The path is quoted for the shell that
+// pkg/command runs commands with.
 func ConfigFileArg(configFile string) string {
+	return configFileArg(configFile, shellQuote)
+}
+
+func configFileArg(configFile string, quote func(string) string) string {
 	if configFile == "" {
 		return ""
 	}
-	return fmt.Sprintf(" --config-file %s", shellQuote(configFile))
+	return fmt.Sprintf(" --config-file %s", quote(configFile))
 }
 
 // ArgsPathArg returns the --args-path option for the bundler, pointing to the
@@ -256,11 +261,26 @@ func ArgsPathArg(configDir string) string {
 // user input, so the JSON is quoted for the shell that runs the command and
 // never interpolated by hand.
 func ReplacementsArg(replacements map[string]string) (string, error) {
+	return replacementsArg(replacements, shellQuote)
+}
+
+func replacementsArg(replacements map[string]string, quote func(string) string) (string, error) {
 	replacementsJSON, err := json.Marshal(replacements)
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal replacements: %w", err)
 	}
-	return " --replacements " + shellQuote(string(replacementsJSON)), nil
+	return " --replacements " + quote(string(replacementsJSON)), nil
+}
+
+// ConfigReplaceArgsForSH returns the --replacements and --config-file options
+// of "config replace" quoted for sh, for a caller that runs the command with
+// sh -c on every platform instead of going through pkg/command.
+func ConfigReplaceArgsForSH(replacements map[string]string, configFile string) (string, error) {
+	arg, err := replacementsArg(replacements, shQuote)
+	if err != nil {
+		return "", err
+	}
+	return arg + configFileArg(configFile, shQuote), nil
 }
 
 // shellQuote single-quotes s for the shell that pkg/command runs commands
@@ -275,6 +295,11 @@ func quoteFor(goos, s string) string {
 	if goos == "windows" {
 		return powershellQuote(s)
 	}
+	return shQuote(s)
+}
+
+// shQuote single-quotes s for sh, escaping any single quote inside it.
+func shQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
