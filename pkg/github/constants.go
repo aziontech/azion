@@ -59,11 +59,23 @@ jobs:
         if: steps.pm.outputs.name == 'yarn'
         run: yarn install --immutable
 
+      # Installs the .deb package of the latest Azion CLI release from
+      # https://github.com/aziontech/azion/releases, after checking it against
+      # the release's sha256 checksum file. The install fails if they differ.
       - name: Install Azion CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -o azionlinux https://downloads.azion.com/linux/x86_64/azion
-          sudo mv azionlinux /usr/bin/azion
-          sudo chmod u+x /usr/bin/azion
+          set -euo pipefail
+          tag="$(gh release view --repo aziontech/azion --json tagName --jq .tagName)"
+          arch="$(dpkg --print-architecture)"
+          pkg="azion_${tag}_linux_${arch}.deb"
+          sums="azion_v${tag}_checksum"
+          dir="$(mktemp -d)"
+          gh release download "$tag" --repo aziontech/azion --dir "$dir" --pattern "$pkg" --pattern "$sums"
+          cd "$dir"
+          grep -E "^[0-9a-f]{64}  ${pkg}\$" "$sums" | sha256sum --check --strict -
+          sudo apt-get install -y "./${pkg}"
 
       - name: CLI version
         run: azion --version
@@ -71,8 +83,10 @@ jobs:
       # Configure a personal token in your github secrets
       # You may create a personal token by running 'azion create personal-token'
       - name: Configure token
+        env:
+          AZION_PERSONAL_TOKEN: ${{ secrets.AZION_PERSONAL_TOKEN }}
         run: |
-          azion -t ${{ secrets.AZION_PERSONAL_TOKEN }}  
+          azion -t "$AZION_PERSONAL_TOKEN"
           azion whoami
 
       - name: Azion Build
