@@ -104,6 +104,13 @@ func uploadFiles(f *cmdutil.Factory, conf *contracts.AzionApplicationOptionsV3, 
 	return nil
 }
 
+// isGitMetadata reports whether path is a ".git" entry: the repository
+// directory, or the ".git" file a worktree or submodule uses to point at it.
+// The name is matched exactly, so ".github" and ".gitignore" are kept.
+func isGitMetadata(path string) bool {
+	return filepath.Base(path) == ".git"
+}
+
 func ReadAllFiles(pathStatic string, cmd *DeployCmd) ([]contracts.FileOps, error) {
 	var listFiles []contracts.FileOps
 
@@ -123,6 +130,16 @@ func ReadAllFiles(pathStatic string, cmd *DeployCmd) ([]contracts.FileOps, error
 		if resolvedInfo.IsDir() && (strings.Contains(path, "node_modules") || strings.Contains(path, ".edge")) {
 			logger.Debug("Skipping directory: " + path)
 			return filepath.SkipDir
+		}
+
+		// Never ship the git metadata: it holds the project's history, remotes
+		// and possibly credentials, none of which the workload serves.
+		if isGitMetadata(path) {
+			logger.Debug("Skipping git metadata: " + path)
+			if resolvedInfo.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
 		}
 
 		// Process files
