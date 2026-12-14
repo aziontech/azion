@@ -6,7 +6,9 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap/zapcore"
 )
 
 // writeTree creates each file (with any parent directories) under root.
@@ -20,6 +22,7 @@ func writeTree(t *testing.T, root string, files ...string) {
 }
 
 func TestCollectFileInfosSkipsGitMetadata(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
 	root := t.TempDir()
 	writeTree(t, root,
 		"index.js",
@@ -48,4 +51,28 @@ func TestCollectFileInfosSkipsGitMetadata(t *testing.T) {
 		"/index.js",
 		"/sub/main.js",
 	}, got)
+}
+
+// A ".git" symlink to a directory must be skipped on its own: returning
+// SkipDir for it would make filepath.Walk drop every sibling after it.
+func TestCollectFileInfosGitSymlinkKeepsSiblings(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	gitDir := t.TempDir()
+	writeTree(t, gitDir, "config")
+
+	root := t.TempDir()
+	writeTree(t, root, "index.js", "sub/main.js")
+	require.NoError(t, os.Symlink(gitDir, filepath.Join(root, ".git")))
+
+	cmd := &DeployCmd{FilepathWalk: filepath.Walk}
+	infos, err := CollectFileInfos(root, cmd)
+	require.NoError(t, err)
+
+	var got []string
+	for _, i := range infos {
+		got = append(got, filepath.ToSlash(i.Path))
+	}
+	sort.Strings(got)
+
+	require.Equal(t, []string{"/index.js", "/sub/main.js"}, got)
 }

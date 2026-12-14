@@ -14,12 +14,15 @@ import (
 	"go.uber.org/zap"
 )
 
-// CreateZipsInBatches Function to split files into batches of up to 1MB and
-// create ZIPs keeping the directory structure
-func CreateZipsInBatches(files []contracts.FileOps) error {
+// CreateZipsInBatches splits files into batches of up to 1MB, writes one ZIP
+// per batch keeping the directory structure, and returns the paths it wrote.
+// Only these paths belong to this run: the temp directory may still hold
+// batch ZIPs from an earlier, larger run or from another project.
+func CreateZipsInBatches(files []contracts.FileOps) ([]string, error) {
 	const maxBatchSize = 1 * 1024 * 1024 // 1MB em bytes
 	var currentBatch []contracts.FileOps
 	var currentSize int64 = 0
+	var createdZips []string
 	tempDir := os.TempDir()
 
 	batchNumber := 1
@@ -27,16 +30,18 @@ func CreateZipsInBatches(files []contracts.FileOps) error {
 	for _, fileOp := range files {
 		info, err := fileOp.FileContent.Stat()
 		if err != nil {
-			return fmt.Errorf("error getting info from file %s: %v", fileOp.Path, err)
+			return createdZips, fmt.Errorf("error getting info from file %s: %v", fileOp.Path, err)
 		}
 		fileSize := info.Size()
 
 		// Check if adding this file exceeds the maximum batch size
 		if currentSize+fileSize > maxBatchSize && len(currentBatch) > 0 {
 			// Create ZIP for the current batch
-			if err := createZip(currentBatch, tempDir, batchNumber); err != nil {
-				return err
+			zipPath, err := createZip(currentBatch, tempDir, batchNumber)
+			if err != nil {
+				return createdZips, err
 			}
+			createdZips = append(createdZips, zipPath)
 
 			batchNumber++
 
@@ -52,22 +57,24 @@ func CreateZipsInBatches(files []contracts.FileOps) error {
 
 	// Create ZIP for any remaining files
 	if len(currentBatch) > 0 {
-		if err := createZip(currentBatch, tempDir, batchNumber); err != nil {
-			return err
+		zipPath, err := createZip(currentBatch, tempDir, batchNumber)
+		if err != nil {
+			return createdZips, err
 		}
+		createdZips = append(createdZips, zipPath)
 	}
 
-	return nil
+	return createdZips, nil
 }
 
 // createZip Helper function to create a ZIP file from a batch of FileOps while maintaining the directory structure
-func createZip(batch []contracts.FileOps, destDir string, batchNumber int) error {
+func createZip(batch []contracts.FileOps, destDir string, batchNumber int) (string, error) {
 	zipFileName := fmt.Sprintf("batch_%d.zip", batchNumber)
 	zipFilePath := filepath.Join(destDir, zipFileName)
 
 	zipFile, err := os.Create(zipFilePath)
 	if err != nil {
-		return fmt.Errorf(msg.ErrorCreateZip, zipFilePath, err)
+		return "", fmt.Errorf(msg.ErrorCreateZip, zipFilePath, err)
 	}
 	defer zipFile.Close()
 
@@ -77,7 +84,7 @@ func createZip(batch []contracts.FileOps, destDir string, batchNumber int) error
 	for _, fileOp := range batch {
 		relPath, err := filepath.Rel(destDir, fileOp.Path)
 		if err != nil {
-			return fmt.Errorf(msg.ErrorRelPath, fileOp.Path, err)
+			return "", fmt.Errorf(msg.ErrorRelPath, fileOp.Path, err)
 		}
 
 		// Replace directory separators for ZIP compatibility
@@ -86,58 +93,59 @@ func createZip(batch []contracts.FileOps, destDir string, batchNumber int) error
 		// Add a file to the ZIP with the relative path
 		writer, err := zipWriter.Create(zipPath)
 		if err != nil {
-			return fmt.Errorf(msg.ErrorCreateZip, zipPath, err)
+			return "", fmt.Errorf(msg.ErrorCreateZip, zipPath, err)
 		}
 
 		if _, err := fileOp.FileContent.Seek(0, io.SeekStart); err != nil {
-			return fmt.Errorf(msg.ErrorResetPointFile, fileOp.Path, err)
+			return "", fmt.Errorf(msg.ErrorResetPointFile, fileOp.Path, err)
 		}
 
 		_, err = io.Copy(writer, fileOp.FileContent)
 		if err != nil {
-			return fmt.Errorf(msg.ErrorCopyContentFile, fileOp.Path, err)
+			return "", fmt.Errorf(msg.ErrorCopyContentFile, fileOp.Path, err)
 		}
 	}
 
 	logger.Debug("Create ZIP file", zap.String("path", zipFilePath), zap.Int("batch", len(batch)))
-	return nil
+	return zipFilePath, nil
 }
 
-// ReadZip reads the ZIP files in the pathStatic directory that start with
-// prefix and end with .zip.  Returns a list of contracts.FileOps or an error.
-func ReadZip() ([]contracts.FileOps, error) {
-	var listZIP []contracts.FileOps
-
+// ReadZip opens the ZIP files at zipPaths, the ones CreateZipsInBatches wrote
+// in this run, and returns them as contracts.FileOps ready to upload. Any
+// other batch ZIP lying in the temp directory is left out.
+func ReadZip(zipPaths []string) ([]contracts.FileOps, error) {
+	listZIP := make([]contracts.FileOps, 0, len(zipPaths))
 	tempDir := os.TempDir()
 
-	files, err := os.ReadDir(tempDir)
-	if err != nil {
-		return []contracts.FileOps{}, err
-	}
+	for _, pathZIP := range zipPaths {
+		logger.Debug("Processing ZIP file " + pathZIP)
 
-	for _, f := range files {
-		if strings.ToLower(filepath.Ext(f.Name())) == ".zip" &&
-			strings.HasPrefix(f.Name(), "batch") {
-			pathZIP := filepath.Join(tempDir, f.Name())
-			logger.Debug("Processing ZIP file " + pathZIP)
-
-			f, err := os.Open(pathZIP)
-			if err != nil {
-				logger.Debug("Error opening ZIP "+pathZIP, zap.Error(err))
-				continue
-			}
-
-			fileString := strings.TrimPrefix(pathZIP, tempDir)
-			fileOptions := contracts.FileOps{
-				Path:        fileString,
-				FileContent: f,
-			}
-			//
-			listZIP = append(listZIP, fileOptions)
-
+		f, err := os.Open(pathZIP)
+		if err != nil {
+			logger.Debug("Error opening ZIP "+pathZIP, zap.Error(err))
+			continue
 		}
 
+		listZIP = append(listZIP, contracts.FileOps{
+			Path:        strings.TrimPrefix(pathZIP, tempDir),
+			FileContent: f,
+		})
 	}
 
 	return listZIP, nil
+}
+
+// removeZips closes the opened ZIPs and deletes the files this run wrote, so
+// copies of the project do not linger in the shared temp directory.
+func removeZips(opened []contracts.FileOps, zipPaths []string) {
+	for _, z := range opened {
+		if z.FileContent != nil {
+			z.FileContent.Close()
+		}
+	}
+	for _, p := range zipPaths {
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			logger.Debug("Error removing ZIP file", zap.String("path", p), zap.Error(err))
+		}
+	}
 }

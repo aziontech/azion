@@ -41,12 +41,14 @@ func uploadFiles(f *cmdutil.Factory, conf *contracts.AzionApplicationOptionsV3, 
 		return err
 	}
 
-	err = CreateZipsInBatches(allFiles)
+	zipPaths, err := CreateZipsInBatches(allFiles)
+	var listZip []contracts.FileOps
+	defer func() { removeZips(listZip, zipPaths) }()
 	if err != nil {
 		return err
 	}
 
-	listZip, err := ReadZip()
+	listZip, err = ReadZip(zipPaths)
 	if err != nil {
 		return err
 	}
@@ -136,7 +138,9 @@ func ReadAllFiles(pathStatic string, cmd *DeployCmd) ([]contracts.FileOps, error
 		// and possibly credentials, none of which the workload serves.
 		if isGitMetadata(path) {
 			logger.Debug("Skipping git metadata: " + path)
-			if resolvedInfo.IsDir() {
+			// Use the walked entry, not the resolved one: SkipDir on a symlink
+			// (a non-directory to Walk) would skip the rest of its parent.
+			if info.IsDir() {
 				return filepath.SkipDir
 			}
 			return nil
