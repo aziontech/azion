@@ -61,6 +61,11 @@ func (fact *factoryRoot) persistentPreRunE(cmd *cobra.Command, _ []string) error
 	logger.LogLevel(fact.factory.Logger)
 	fact.logAPIVersionSource()
 
+	// An unknown level would otherwise run as "info" without a word.
+	if !logger.ValidLogLevel(fact.factory.LogLevel) {
+		return fmt.Errorf(msg.ErrorInvalidLogLevel, fact.factory.LogLevel)
+	}
+
 	if strings.HasPrefix(fact.configFlag, PREFIX_FLAG) {
 		return msg.ErrorPrefix
 	}
@@ -137,7 +142,7 @@ func (fact *factoryRoot) setFlags(cobraCmd *cobra.Command) {
 	cobraCmd.PersistentFlags().BoolVarP(&fact.factory.GlobalFlagAll, "yes", "y", false, msg.RootYesFlag)
 	cobraCmd.PersistentFlags().StringVar(&fact.factory.Out, "out", "", msg.RootFlagOut)
 	cobraCmd.PersistentFlags().StringVar(&fact.factory.Format, "format", "", msg.RootFlagFormat)
-	cobraCmd.PersistentFlags().BoolVar(&fact.factory.NoColor, "no-color", false, msg.RootFlagFormat)
+	cobraCmd.PersistentFlags().BoolVar(&fact.factory.NoColor, "no-color", false, msg.RootFlagNoColor)
 	cobraCmd.PersistentFlags().IntVar(&fact.timeout, "timeout", 50, msg.RootFlagTimeout)
 	cobraCmd.Flags().BoolP("help", "h", false, msg.RootHelpFlag)
 }

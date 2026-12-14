@@ -27,7 +27,7 @@ type Fields struct {
 	ApplicationID           int64
 	CacheSettingID          int64
 	Name                    string
-	browserCacheSettings    string
+	browserCacheBehavior    string
 	browserCacheMaxAge      int64
 	cacheByQueryString      string
 	queryStringFields       []string
@@ -137,7 +137,11 @@ func addFlags(flags *pflag.FlagSet, fields *Fields) {
 	flags.Int64Var(&fields.ApplicationID, "application-id", 0, msg.FlagApplicationID)
 	flags.Int64Var(&fields.CacheSettingID, "cache-setting-id", 0, msg.FlagCacheSettingID)
 	flags.StringVar(&fields.Name, "name", "", msg.FlagName)
-	flags.StringVar(&fields.browserCacheSettings, "browser-cache-settings", "honor", msg.FlagBrowserCacheBehavior)
+	flags.StringVar(&fields.browserCacheBehavior, "browser-cache-behavior", "honor", msg.FlagBrowserCacheBehavior)
+	// The flag's former name, kept so existing scripts keep working; create
+	// cache-setting has always called it --browser-cache-behavior.
+	flags.StringVar(&fields.browserCacheBehavior, "browser-cache-settings", "honor", msg.FlagBrowserCacheBehavior)
+	_ = flags.MarkDeprecated("browser-cache-settings", "use --browser-cache-behavior instead")
 	flags.StringSliceVar(&fields.queryStringFields, "query-string-fields", []string{}, msg.FlagQueryStringFields)
 	flags.StringSliceVar(&fields.cookieNames, "cookie-names", []string{}, msg.FlagCookieNames)
 	flags.StringVar(&fields.cacheByCookies, "cache-by-cookies", "ignore", msg.FlagCacheByCookiesEnabled)
@@ -152,13 +156,13 @@ func addFlags(flags *pflag.FlagSet, fields *Fields) {
 
 func createRequestFromFlags(cmd *cobra.Command, fields *Fields, request *api.RequestUpdate) error {
 	request.SetName(fields.Name)
-	if cmd.Flags().Changed("browser-cache-settings") {
-		if fields.browserCacheSettings == "override" && !cmd.Flags().Changed("browser-cache-max-age") {
+	if cmd.Flags().Changed("browser-cache-behavior") || cmd.Flags().Changed("browser-cache-settings") {
+		if fields.browserCacheBehavior == "override" && !cmd.Flags().Changed("browser-cache-max-age") {
 			return msg.ErrorBrowserMaximumTtlNotSent
 		}
 
 		req := sdk.BrowserCacheModuleRequest{}
-		req.SetBehavior(fields.browserCacheSettings)
+		req.SetBehavior(fields.browserCacheBehavior)
 		req.SetMaxAge(fields.browserCacheMaxAge)
 		request.SetBrowserCache(req)
 	}

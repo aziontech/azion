@@ -43,7 +43,7 @@ func NewCobraCmd(rollback *RollbackCmd, f *cmdutil.Factory) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
-		$ azion rollback --connector-id aaaa-bbbb-cccc-dddd
+		$ azion rollback --connector-id 1234
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 

@@ -53,7 +53,7 @@ var (
 
 // Used only by the v4 command tree.
 var (
-	FlagBrowserCacheBehavior = "Configures the amount of time that the content is cached in the web browser"
+	FlagBrowserCacheBehavior = "Configures how the browser handles cached content: 'honor' or 'override'"
 	FlagBrowserCacheMaxAge   = "Defines how long content is cached by the web browser before it expires"
 	FlagTieredCachingEnabled = "Whether tiered caching is active or not"
 )
