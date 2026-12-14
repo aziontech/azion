@@ -90,6 +90,20 @@ func TestLocalDeployForwardsConfigFile(t *testing.T) {
 		}
 	})
 
+	t.Run("build step: a prefix with shell syntax stays inside the quotes", func(t *testing.T) {
+		var commands []string
+		s := newState(&commands)
+		s.OldPrefix = "x'$(id > /tmp/azion_poc)'x"
+		if err := s.build(); err != nil {
+			t.Fatalf("build() error = %v", err)
+		}
+		assertAll(t, commands, 2)
+		want := `--replacements '{"x'\''$(id \u003e /tmp/azion_poc)'\''x":"new"}'`
+		if !strings.Contains(commands[0], want) {
+			t.Errorf("command %q does not carry %s", commands[0], want)
+		}
+	})
+
 	t.Run("first run: name replacement and build", func(t *testing.T) {
 		var commands []string
 		if err := newState(&commands).bundlerInit(); err != nil {

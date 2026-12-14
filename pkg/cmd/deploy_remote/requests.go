@@ -2,7 +2,6 @@ package deploy
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"path"
 	"strings"
@@ -53,12 +52,12 @@ func (cmd *DeployCmd) callBundlerInit(conf *contracts.AzionApplicationOptions) e
 		replacements[placeholder] = value
 	}
 
-	replacementsJSON, err := json.Marshal(replacements)
+	replacementsArg, err := vulcanPkg.ReplacementsArg(replacements)
 	if err != nil {
-		return fmt.Errorf("failed to marshal replacements: %w", err)
+		return err
 	}
 
-	cmdStr := fmt.Sprintf("config replace --replacements '%s'", string(replacementsJSON)) + vulcanPkg.ConfigFileArg(cmd.ConfigFile)
+	cmdStr := "config replace" + replacementsArg + vulcanPkg.ConfigFileArg(cmd.ConfigFile)
 	command := vul.Command("", cmdStr, cmd.F)
 	logger.Debug("Running the following command", zap.Any("Command", command))
 

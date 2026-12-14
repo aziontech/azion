@@ -1,9 +1,11 @@
 package vulcan
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -249,9 +251,48 @@ func ArgsPathArg(configDir string) string {
 	return fmt.Sprintf(" --args-path %s", shellQuote(filepath.Join(configDir, "args.json")))
 }
 
-// shellQuote single-quotes s for sh -c, escaping any single quote inside it.
+// ReplacementsArg returns the --replacements option for the bundler's
+// "config replace" command. The values come from azion.json, the manifest and
+// user input, so the JSON is quoted for the shell that runs the command and
+// never interpolated by hand.
+func ReplacementsArg(replacements map[string]string) (string, error) {
+	replacementsJSON, err := json.Marshal(replacements)
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal replacements: %w", err)
+	}
+	return " --replacements " + shellQuote(string(replacementsJSON)), nil
+}
+
+// shellQuote single-quotes s for the shell that pkg/command runs commands
+// with: sh -c, or powershell -Command on Windows.
 func shellQuote(s string) string {
+	return quoteFor(runtime.GOOS, s)
+}
+
+// quoteFor single-quotes s so that the shell of the given GOOS reads it as one
+// literal argument, whatever it contains.
+func quoteFor(goos, s string) string {
+	if goos == "windows" {
+		return powershellQuote(s)
+	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// powershellQuote single-quotes s for PowerShell, where a quote is escaped by
+// doubling it. PowerShell also reads the typographic quotes U+2018 to U+201B
+// as single quotes, so those are doubled as well.
+func powershellQuote(s string) string {
+	var b strings.Builder
+	b.WriteByte('\'')
+	for _, r := range s {
+		switch r {
+		case '\'', '\u2018', '\u2019', '\u201a', '\u201b':
+			b.WriteRune(r)
+		}
+		b.WriteRune(r)
+	}
+	b.WriteByte('\'')
+	return b.String()
 }
 
 // CheckConfigFile fails early when the given azion.config file does not exist,

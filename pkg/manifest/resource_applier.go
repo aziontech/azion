@@ -228,19 +228,13 @@ func (rc *ResourceContext) runConfigReplace(originalName, newName string) error 
 		zap.String("originalName", originalName),
 		zap.String("newName", newName))
 
-	replacements := map[string]string{originalName: newName}
-	replacementsJSON, err := json.Marshal(replacements)
+	replacementsArg, err := vulcanPkg.ReplacementsArg(map[string]string{originalName: newName})
 	if err != nil {
-		return fmt.Errorf("failed to marshal replacements: %w", err)
+		return err
 	}
 
-	// Escape backslashes and single quotes before embedding JSON in a single-quoted shell string.
-	jsonStr := string(replacementsJSON)
-	jsonStr = strings.ReplaceAll(jsonStr, `\`, `\\`)
-	jsonStr = strings.ReplaceAll(jsonStr, "'", "\\'")
-
 	vul := vulcanPkg.For(rc.Factory)
-	cmdStr := fmt.Sprintf("config replace --replacements '%s'", jsonStr) + vulcanPkg.ConfigFileArg(rc.ConfigFile)
+	cmdStr := "config replace" + replacementsArg + vulcanPkg.ConfigFileArg(rc.ConfigFile)
 	command := vul.Command("", cmdStr, rc.Factory)
 	logger.Debug("Running the following command", zap.Any("Command", command))
 
