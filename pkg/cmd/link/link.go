@@ -256,7 +256,7 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 
 		cmdVulcanBuild := "build"
 		if len(info.Preset) > 0 {
-			cmdVulcanBuild = fmt.Sprintf("%s --preset '%s' --only-generate-config", cmdVulcanBuild, info.Preset)
+			cmdVulcanBuild += vulcanPkg.PresetArg(info.Preset) + " --only-generate-config"
 		}
 
 		if info.AliasEnv {

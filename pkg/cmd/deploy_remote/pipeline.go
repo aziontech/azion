@@ -2,7 +2,6 @@ package deploy
 
 import (
 	"context"
-	"fmt"
 	"os"
 
 	msg "github.com/aziontech/azion-cli/messages/deploy-remote"
@@ -237,11 +236,7 @@ func (s *DeployState) generateManifest() error {
 	logger.FInfoFlags(cmd.F.IOStreams.Out, msg.GeneratingManifest, cmd.F.Format, cmd.F.Out)
 	*s.Msgs = append(*s.Msgs, msg.GeneratingManifest)
 
-	params := "build"
-	if s.Conf.Preset != "" {
-		params = fmt.Sprintf("%s --preset '%s'", params, s.Conf.Preset)
-	}
-	params += " --only-generate-config"
+	params := "build" + vulcanPkg.PresetArg(s.Conf.Preset) + " --only-generate-config"
 	if cmd.AliasEnv {
 		params += " --alias-env"
 	}

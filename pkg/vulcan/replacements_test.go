@@ -111,3 +111,33 @@ func TestConfigReplaceArgsForSH(t *testing.T) {
 		t.Errorf("ConfigReplaceArgsForSH() without config file = %s, want %s", got, want)
 	}
 }
+
+// TestPresetArgReachesTheShellAsOneArgument runs the option through the real
+// sh -c: the preset can come from azion.json.
+func TestPresetArgReachesTheShellAsOneArgument(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sh -c is not the shell used on Windows")
+	}
+	if got := PresetArg(""); got != "" {
+		t.Errorf("PresetArg(\"\") = %q, want an empty string", got)
+	}
+	for _, value := range hostileValues {
+		t.Run(value, func(t *testing.T) {
+			dir := t.TempDir()
+			cmd := exec.Command("/bin/sh", "-c", `printf '%s\0' build`+PresetArg(value)+" --only-generate-config")
+			cmd.Dir = dir
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("sh -c failed: %v", err)
+			}
+			args := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
+			want := []string{"build", "--preset", value, "--only-generate-config"}
+			if strings.Join(args, "\x00") != strings.Join(want, "\x00") {
+				t.Errorf("shell saw %q, want %q", args, want)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "INJECTED")); err == nil {
+				t.Error("a command inside the preset was executed")
+			}
+		})
+	}
+}

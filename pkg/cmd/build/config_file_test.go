@@ -44,8 +44,22 @@ func TestBuildConfigFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("run() error = %v", err)
 		}
-		if !strings.Contains(captured, "build --preset javascript --config-file '"+configFile+"'") {
+		if !strings.Contains(captured, "build --preset 'javascript' --config-file '"+configFile+"'") {
 			t.Errorf("command = %q, want it to forward --config-file", captured)
+		}
+	})
+
+	t.Run("quotes a preset that comes from azion.json", func(t *testing.T) {
+		var captured string
+		b := newBuild(&captured)
+		b.GetAzionJsonContent = func(string) (*contracts.AzionApplicationOptions, error) {
+			return &contracts.AzionApplicationOptions{Preset: "x'$(id)'x"}, nil
+		}
+		if err := b.run(&contracts.BuildInfo{}, &[]string{}); err != nil {
+			t.Fatalf("run() error = %v", err)
+		}
+		if want := `build --preset 'x'\''$(id)'\''x'`; !strings.Contains(captured, want) {
+			t.Errorf("command = %q, want it to carry %s", captured, want)
 		}
 	})
 

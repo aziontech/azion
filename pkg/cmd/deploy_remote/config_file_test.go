@@ -134,3 +134,23 @@ func TestGenerateManifestCommand(t *testing.T) {
 		t.Fatalf("commands = %q, want one ending in %q", commands, want)
 	}
 }
+
+func TestGenerateManifestQuotesThePreset(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	var commands []string
+	f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+	cmd := NewDeployCmd(f)
+	cmd.commandRunInteractive = func(_ *cmdutil.Factory, comm string) error {
+		commands = append(commands, comm)
+		return nil
+	}
+	s := &DeployState{Cmd: cmd, F: f, Msgs: &[]string{}, Conf: &contracts.AzionApplicationOptions{Preset: "x'$(id)'x"}}
+
+	if err := s.generateManifest(); err != nil {
+		t.Fatalf("generateManifest() error = %v", err)
+	}
+	want := `build --preset 'x'\''$(id)'\''x' --only-generate-config`
+	if len(commands) != 1 || !strings.Contains(commands[0], want) {
+		t.Fatalf("commands = %q, want one carrying %s", commands, want)
+	}
+}

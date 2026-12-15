@@ -246,6 +246,23 @@ func configFileArg(configFile string, quote func(string) string) string {
 	return fmt.Sprintf(" --config-file %s", quote(configFile))
 }
 
+// PresetArg returns the --preset option for the bundler, or an empty string
+// when no preset was given. The preset can come from azion.json, so it is
+// quoted for the shell that pkg/command runs commands with.
+func PresetArg(preset string) string {
+	if preset == "" {
+		return ""
+	}
+	return " --preset " + shellQuote(preset)
+}
+
+// QuoteArg quotes s as one literal argument for the shell that pkg/command
+// runs commands with. Any value that is not a constant goes through it before
+// it is added to a command string.
+func QuoteArg(s string) string {
+	return shellQuote(s)
+}
+
 // ArgsPathArg returns the --args-path option for the bundler, pointing to the
 // args.json inside configDir, or an empty string when no config dir was given
 // (the bundler then falls back to azion/args.json). Quoted for sh -c.
