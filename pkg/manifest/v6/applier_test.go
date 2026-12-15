@@ -292,6 +292,12 @@ func TestValidate(t *testing.T) {
 			Deployments: []sdk.DeploymentCreateRequest{{Name: "d", BindingPolicy: "STRICT"}},
 			Workloads:   []contracts.ManifestV6Workload{{Name: "w", Bindings: []contracts.ManifestV6Binding{{EnvironmentName: "x", DeploymentName: "d"}}}},
 		}), msg.ErrorV6UnknownBinding},
+		{"purge with an empty layer", v6(contracts.ManifestV6{
+			Purge: []contracts.PurgeManifest{{Type: "url", Items: []string{"www.example.com"}, Layer: new(string)}},
+		}), msg.ErrorV6EmptyPurgeLayer},
+		{"purge without a layer", v6(contracts.ManifestV6{
+			Purge: []contracts.PurgeManifest{{Type: "url", Items: []string{"www.example.com"}}},
+		}), nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

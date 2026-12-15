@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	msg "github.com/aziontech/azion-cli/messages/manifest"
 	"github.com/aziontech/azion-cli/pkg/contracts"
@@ -126,6 +127,15 @@ func Validate(m *contracts.ManifestV6) error {
 			if !declared["deployment"][b.DeploymentName] {
 				errs = append(errs, fmt.Errorf("workload %q: deployment %q: %w", w.Name, b.DeploymentName, msg.ErrorV6UnknownBinding))
 			}
+		}
+	}
+
+	// A purge without a layer gets the default one. An empty layer is not the
+	// same thing: the API would be asked to purge whichever layer it defaults
+	// to, so it is refused here, before anything is deployed.
+	for i, p := range m.Purge {
+		if p.Layer != nil && strings.TrimSpace(*p.Layer) == "" {
+			errs = append(errs, fmt.Errorf("purge[%d]: %w", i, msg.ErrorV6EmptyPurgeLayer))
 		}
 	}
 

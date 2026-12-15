@@ -47,7 +47,8 @@ var (
 
 // v6, continued.
 var (
-	ErrorV6Internal       = errors.New("the deploy stopped on an internal error. Run it again with --debug and report the output")
-	ErrorV6WrongVersion   = errors.New("azion.config is not a v6 config. This account uses API v6: set 'version: 6' in azion.config and use the v6 resource shapes, or create the project again with 'azion init'")
-	ErrorV6UnknownBinding = errors.New("a workload binding refers to an Environment or Deployment the manifest does not declare")
+	ErrorV6Internal        = errors.New("the deploy stopped on an internal error. Run it again with --debug and report the output")
+	ErrorV6WrongVersion    = errors.New("azion.config is not a v6 config. This account uses API v6: set 'version: 6' in azion.config and use the v6 resource shapes, or create the project again with 'azion init'")
+	ErrorV6UnknownBinding  = errors.New("a workload binding refers to an Environment or Deployment the manifest does not declare")
+	ErrorV6EmptyPurgeLayer = errors.New("a purge in the manifest has an empty layer: name the layer or leave the field out")
 )
