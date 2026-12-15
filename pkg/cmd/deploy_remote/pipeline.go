@@ -2,8 +2,6 @@ package deploy
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"os"
 
 	msg "github.com/aziontech/azion-cli/messages/deploy-remote"
@@ -208,12 +206,11 @@ func (s *DeployState) build() error {
 	cmd, f := s.Cmd, s.F
 	s.Conf.Prefix = s.NewPrefix
 	if s.Conf.RotatePrefix == nil || *s.Conf.RotatePrefix {
-		replacements := map[string]string{s.OldPrefix: s.Conf.Prefix}
-		replacementsJSON, jsonErr := json.Marshal(replacements)
-		if jsonErr != nil {
-			return fmt.Errorf("failed to marshal replacements: %w", jsonErr)
+		replacementsArg, err := vulcanPkg.ReplacementsArg(map[string]string{s.OldPrefix: s.Conf.Prefix})
+		if err != nil {
+			return err
 		}
-		cmdStr := fmt.Sprintf("config replace --replacements '%s'", string(replacementsJSON)) + vulcanPkg.ConfigFileArg(cmd.ConfigFile)
+		cmdStr := "config replace" + replacementsArg + vulcanPkg.ConfigFileArg(cmd.ConfigFile)
 		command := cmd.vulcan().Command("", cmdStr, cmd.F)
 		logger.Debug("Running the following command", zap.Any("Command", command))
 		if err := cmd.commandRunInteractive(cmd.F, command); err != nil {
@@ -239,11 +236,7 @@ func (s *DeployState) generateManifest() error {
 	logger.FInfoFlags(cmd.F.IOStreams.Out, msg.GeneratingManifest, cmd.F.Format, cmd.F.Out)
 	*s.Msgs = append(*s.Msgs, msg.GeneratingManifest)
 
-	params := "build"
-	if s.Conf.Preset != "" {
-		params = fmt.Sprintf("%s --preset '%s'", params, s.Conf.Preset)
-	}
-	params += " --only-generate-config"
+	params := "build" + vulcanPkg.PresetArg(s.Conf.Preset) + " --only-generate-config"
 	if cmd.AliasEnv {
 		params += " --alias-env"
 	}

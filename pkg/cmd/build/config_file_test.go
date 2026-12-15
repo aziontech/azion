@@ -49,6 +49,20 @@ func TestBuildConfigFile(t *testing.T) {
 		}
 	})
 
+	t.Run("quotes a preset that comes from azion.json", func(t *testing.T) {
+		var captured string
+		b := newBuild(&captured)
+		b.GetAzionJsonContent = func(string) (*contracts.AzionApplicationOptions, error) {
+			return &contracts.AzionApplicationOptions{Preset: "x'$(id)'x"}, nil
+		}
+		if err := b.run(&contracts.BuildInfo{}, &[]string{}); err != nil {
+			t.Fatalf("run() error = %v", err)
+		}
+		if want := `build --preset 'x'\''$(id)'\''x'`; !strings.Contains(captured, want) {
+			t.Errorf("command = %q, want it to carry %s", captured, want)
+		}
+	})
+
 	t.Run("omits --config-file when not sent", func(t *testing.T) {
 		var captured string
 		err := newBuild(&captured).run(&contracts.BuildInfo{Preset: "javascript"}, &[]string{})

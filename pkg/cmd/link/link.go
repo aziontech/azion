@@ -254,17 +254,8 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 			msgs = append(msgs, msg.WrittenWorkflow)
 		}
 
-		cmdVulcanBuild := "build"
-		if len(info.Preset) > 0 {
-			cmdVulcanBuild = fmt.Sprintf("%s --preset '%s' --only-generate-config", cmdVulcanBuild, info.Preset)
-		}
-
-		if info.AliasEnv {
-			cmdVulcanBuild = fmt.Sprintf("%s --alias-env", cmdVulcanBuild)
-		}
-
 		vul := vulcanPkg.For(cmd.F)
-		command := vul.Command("", cmdVulcanBuild, cmd.F)
+		command := vul.Command("", configBuildParams(info), cmd.F)
 		logger.Debug("Running the following command", zap.Any("Command", command))
 
 		_, err = cmd.CommandRunner(cmd.F, command, []string{})
@@ -363,4 +354,18 @@ func deps(c *cobra.Command, cmd *LinkCmd, info *LinkInfo, m string, msgs *[]stri
 	}
 
 	return nil
+}
+
+// configBuildParams returns the bundler parameters that generate the config
+// for the linked project. The preset can come from the info.json of a cloned
+// repository, so it is quoted for the shell.
+func configBuildParams(info *LinkInfo) string {
+	params := "build"
+	if len(info.Preset) > 0 {
+		params += vulcanPkg.PresetArg(info.Preset) + " --only-generate-config"
+	}
+	if info.AliasEnv {
+		params += " --alias-env"
+	}
+	return params
 }

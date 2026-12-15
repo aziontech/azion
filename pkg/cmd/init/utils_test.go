@@ -520,3 +520,34 @@ func Test_initCmd_selectOption(t *testing.T) {
 		})
 	}
 }
+
+func Test_initCmd_selectVulcanTemplates_quotesThePreset(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	var params string
+	cmd := &initCmd{
+		preset:    "x'$(id)'x; id #",
+		unmarshal: json.Unmarshal,
+		fileReader: func(string) ([]byte, error) {
+			return []byte(infoJsonData), nil
+		},
+		commandRunnerOutput: func(*cmdutil.Factory, string, []string) (string, error) {
+			return "3.2.1", nil
+		},
+		commandRunInteractive: func(*cmdutil.Factory, string) error { return nil },
+	}
+	vul := &vulcanPkg.VulcanPkg{
+		CheckVulcanMajor: func(string, *cmdutil.Factory, *vulcanPkg.VulcanPkg) error { return nil },
+		Command: func(_, p string, _ *cmdutil.Factory) string {
+			params = p
+			return p
+		},
+	}
+
+	if err := cmd.selectVulcanTemplates(vul); err != nil {
+		t.Fatalf("selectVulcanTemplates() error = %v", err)
+	}
+	if want := `build --preset 'x'\''$(id)'\''x; id #' --only-generate-config`; params != want {
+		t.Errorf("bundler params = %s, want %s", params, want)
+	}
+}
