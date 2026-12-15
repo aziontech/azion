@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aziontech/azion-cli/pkg/apiversion"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/httpmock"
 	"github.com/aziontech/azion-cli/pkg/logger"
@@ -227,4 +228,44 @@ func TestPresets_NewCobraCmd_metadata(t *testing.T) {
 	assert.True(t, cmd.SilenceErrors)
 	assert.NotNil(t, cmd.Flags().Lookup("help"))
 	assert.True(t, strings.Contains(cmd.Example, "azion list presets"))
+}
+
+// TestPresets_configVersionFollowsTheAccount checks that the command built by
+// NewListCmd asks the bundler for the presets of the account's API generation.
+func TestPresets_configVersionFollowsTheAccount(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	for version, want := range map[apiversion.Version]string{
+		apiversion.V4: "presets ls --config-version 4",
+		apiversion.V6: "presets ls --config-version 6",
+	} {
+		t.Run(string(version), func(t *testing.T) {
+			t.Setenv("AZIONCLI_BUNDLER_V6", "")
+
+			f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+			f.APIVersion = version
+
+			var capturedCmd string
+			list := NewListCmd(f)
+			list.CommandRunner = func(f *cmdutil.Factory, comm string, envVars []string) (string, error) {
+				return "1.0.0", nil
+			}
+			list.CommandRunInteractive = func(f *cmdutil.Factory, comm string) error {
+				capturedCmd = comm
+				return nil
+			}
+			vul := list.Vulcan()
+			vul.CheckVulcanMajor = func(currentVersion string, f *cmdutil.Factory, vulcan *vulcanPkg.VulcanPkg) error {
+				return nil
+			}
+			list.Vulcan = func() *vulcanPkg.VulcanPkg { return vul }
+
+			cmd := NewCobraCmd(list, f)
+			cmd.SetArgs([]string{})
+
+			_, err := cmd.ExecuteC()
+			require.NoError(t, err)
+			assert.Contains(t, capturedCmd, want)
+		})
+	}
 }

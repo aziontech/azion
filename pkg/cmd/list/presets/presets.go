@@ -36,7 +36,9 @@ func NewListCmd(f *cmdutil.Factory) *ListCmd {
 		CommandRunInteractive: func(f *cmdutil.Factory, comm string) error {
 			return command.CommandRunInteractive(f, comm)
 		},
-		Vulcan: vulcanPkg.NewVulcan,
+		// The bundler of the account's API generation, so that the presets are
+		// listed with the matching --config-version (4 or 6).
+		Vulcan: func() *vulcanPkg.VulcanPkg { return vulcanPkg.For(f) },
 	}
 }
 
