@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	apiPurge "github.com/aziontech/azion-cli/pkg/api/realtime_purge"
 	apiDeployments "github.com/aziontech/azion-cli/pkg/api/v6/deployments"
 	apiEnvironments "github.com/aziontech/azion-cli/pkg/api/v6/environments"
+	apiPurge "github.com/aziontech/azion-cli/pkg/api/v6/purge"
 	apiWorkloads "github.com/aziontech/azion-cli/pkg/api/v6/workloads"
 	deploy "github.com/aziontech/azion-cli/pkg/cmd/deploy_remote"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
@@ -64,7 +64,7 @@ func NewClients(f *cmdutil.Factory) *Clients {
 		Environments: registry.EnvironmentsV6(f),
 		Deployments:  registry.DeploymentsV6(f),
 		Workloads:    registry.WorkloadsV6(f),
-		Purge:        registry.RealtimePurge(f),
+		Purge:        registry.PurgeV6(f),
 	}
 }
 

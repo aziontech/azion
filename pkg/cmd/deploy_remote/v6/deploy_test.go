@@ -38,6 +38,7 @@ import (
 	apiFirewalls "github.com/aziontech/azion-cli/pkg/api/v6/firewalls"
 	apiFunctions "github.com/aziontech/azion-cli/pkg/api/v6/functions"
 	apiNetworkLists "github.com/aziontech/azion-cli/pkg/api/v6/networklists"
+	apiPurge "github.com/aziontech/azion-cli/pkg/api/v6/purge"
 	apiWafs "github.com/aziontech/azion-cli/pkg/api/v6/wafs"
 )
 
@@ -72,6 +73,7 @@ func fakeClients(api *API) *Clients {
 		Environments: apiEnvironments.NewClient(c, URL, "t"),
 		Deployments:  apiDeployments.NewClient(c, URL, "t"),
 		Workloads:    apiWorkloads.NewClient(c, URL, "t"),
+		Purge:        apiPurge.NewClient(c, URL, "t"),
 	}
 }
 
@@ -870,4 +872,48 @@ func TestLaterDeploySaysTheUploadIsSkipped(t *testing.T) {
 	require.NoError(t, r.Run(context.Background()))
 
 	assert.Contains(t, out.String(), msg.SkipUploadBuild)
+}
+
+// The manifest's purges go to the v6 purge API, one request each, with the
+// Cache layer when the manifest names none.
+func TestManifestPurgeUsesTheV6API(t *testing.T) {
+	purged := Status(201, map[string]any{"data": map[string]any{"items": []string{}, "layer": "cache"}})
+	api := &API{}
+	api.On("POST", "/workspace/purge/url", purged)
+	api.On("POST", "/workspace/purge/wildcard", purged)
+
+	f, out := factory()
+	layer := "cache"
+	s := &DeployStateV6{
+		F:       f,
+		Clients: fakeClients(api),
+		Manifest: &contracts.ManifestV6{Purge: []contracts.PurgeManifest{
+			{Type: "url", Items: []string{"http://example.com/a", "http://example.com/b"}, Layer: &layer},
+			{Type: "wildcard", Items: []string{"http://example.com/*"}},
+		}},
+	}
+
+	require.NoError(t, stepRun(t, StepManifestPurge)(context.Background(), s))
+
+	assert.Equal(t, []map[string]any{{
+		"items": []any{"http://example.com/a", "http://example.com/b"}, "layer": "cache",
+	}}, api.Bodies("POST", "/workspace/purge/url"))
+	assert.Equal(t, []map[string]any{{
+		"items": []any{"http://example.com/*"}, "layer": "cache",
+	}}, api.Bodies("POST", "/workspace/purge/wildcard"))
+	assert.Contains(t, out.String(), fmt.Sprintf(manifestmsg.ManifestPurgeSuccess, "url"))
+	assert.Contains(t, out.String(), fmt.Sprintf(manifestmsg.ManifestPurgeSuccess, "wildcard"))
+}
+
+// A purge the API refuses fails the step.
+func TestManifestPurgeFails(t *testing.T) {
+	api := &API{}
+	api.On("POST", "/workspace/purge/url", Status(400, map[string]any{"errors": []map[string]any{{"detail": "invalid url"}}}))
+
+	s := &DeployStateV6{
+		Clients:  fakeClients(api),
+		Manifest: &contracts.ManifestV6{Purge: []contracts.PurgeManifest{{Type: "url", Items: []string{"invalid"}}}},
+	}
+
+	require.Error(t, stepRun(t, StepManifestPurge)(context.Background(), s))
 }
