@@ -2,6 +2,7 @@ package purge
 
 import (
 	"context"
+	"io"
 	"os"
 	"testing"
 
@@ -56,4 +57,32 @@ func TestPurgeCacheFails(t *testing.T) {
 	api.On("POST", "/workspace/purge/"+TypeURL, v6test.Status(400, map[string]any{"errors": []map[string]any{{"detail": "invalid url"}}}))
 
 	require.Error(t, client(api).PurgeCache(context.Background(), []string{"invalid"}, TypeURL, "cache"))
+}
+
+// A cache key can carry a cookie value, so the debug log names how many items
+// are purged and never the items.
+func TestPurgeCacheKeepsTheItemsOutOfTheLog(t *testing.T) {
+	path := "/workspace/purge/" + TypeCacheKey
+	api := &v6test.API{}
+	api.On("POST", path, accepted())
+
+	// The logger writes to stdout.
+	stdout := os.Stdout
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	os.Stdout = w
+	logger.New(zapcore.DebugLevel)
+	t.Cleanup(func() {
+		os.Stdout = stdout
+		logger.New(zapcore.DebugLevel)
+	})
+
+	purgeErr := client(api).PurgeCache(context.Background(), []string{"www.domain.com/@@session=s3cr3t"}, TypeCacheKey, "cache")
+	require.NoError(t, w.Close())
+	logged, err := io.ReadAll(r)
+	require.NoError(t, err)
+
+	require.NoError(t, purgeErr)
+	assert.Contains(t, string(logged), "Purge cache")
+	assert.NotContains(t, string(logged), "s3cr3t")
 }

@@ -20,7 +20,8 @@ const (
 // PurgeCache asks the API to purge items from layer. purgeType is one of the
 // Type constants. An empty layer is left out, so the API applies its default.
 func (c *Client) PurgeCache(ctx context.Context, items []string, purgeType, layer string) error {
-	logger.Debug("Purge cache", zap.String("purge type", purgeType), zap.Strings("items", items))
+	// The items stay out of the log: a cache key can carry a cookie value.
+	logger.Debug("Purge cache", zap.String("purge type", purgeType), zap.Int("item_count", len(items)))
 
 	req := *sdk.NewPurgeRequest(items)
 	if layer != "" {

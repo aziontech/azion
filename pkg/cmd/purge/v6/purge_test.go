@@ -99,6 +99,22 @@ func TestPurge(t *testing.T) {
 			expectErr: true,
 		},
 		{
+			name:      "item outside the flags",
+			request:   httpmock.REST("POST", "workspace/purge/url"),
+			response:  httpmock.JSONFromFile("./fixtures/response.json"),
+			args:      []string{"--urls", "www.example.com/a", "www.example.com/b"},
+			err:       msg.ErrorUnexpectedArguments,
+			expectErr: true,
+		},
+		{
+			name:      "empty layer",
+			request:   httpmock.REST("POST", "workspace/purge/url"),
+			response:  httpmock.JSONFromFile("./fixtures/response.json"),
+			args:      []string{"--urls", "www.example.com", "--layer", ""},
+			err:       msg.ErrorEmptyLayer,
+			expectErr: true,
+		},
+		{
 			name:      "invalid urls",
 			request:   httpmock.REST("POST", "workspace/purge/url"),
 			response:  httpmock.StatusStringResponse(http.StatusBadRequest, `{"errors":[{"detail":"Invalid URL"}]}`),
@@ -238,5 +254,38 @@ func TestPurgeTypeOptionsMapToTheAPITypes(t *testing.T) {
 	assert.Len(t, purgeTypeOptions, len(want))
 	for _, option := range purgeTypeOptions {
 		assert.Contains(t, want, option, "the prompt offers %q, which maps to no purge type", option)
+	}
+}
+
+// Neither an item outside the flags nor an empty layer reaches the API, and
+// the prompts are not opened for them.
+func TestPurgeRefusesBadInputBeforeAnyRequest(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	for name, tt := range map[string]struct {
+		args []string
+		err  error
+	}{
+		"item outside the flags":        {[]string{"--urls", "a", "b"}, msg.ErrorUnexpectedArguments},
+		"only items outside the flags":  {[]string{"a"}, msg.ErrorUnexpectedArguments},
+		"empty layer":                   {[]string{"--urls", "a", "--layer", ""}, msg.ErrorEmptyLayer},
+		"blank layer, nothing to purge": {[]string{"--layer", " "}, msg.ErrorEmptyLayer},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+			purgeCmd := NewPurgeCmd(f)
+			purgeCmd.PurgeCache = func(context.Context, []string, string, string) error {
+				t.Error("the API was called")
+				return nil
+			}
+			purgeCmd.GetPurgeType = func() (string, error) {
+				t.Error("the prompt was opened")
+				return "", nil
+			}
+			cmd := NewCobraCmd(purgeCmd, f)
+			cmd.SetArgs(tt.args)
+
+			require.ErrorIs(t, cmd.Execute(), tt.err)
+		})
 	}
 }

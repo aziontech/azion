@@ -2,6 +2,7 @@ package purge
 
 import (
 	"context"
+	"strings"
 
 	"github.com/MakeNowJust/heredoc"
 	msg "github.com/aziontech/azion-cli/messages/purge"
@@ -52,6 +53,14 @@ func NewCobraCmd(purge *PurgeCmd, f *cmdutil.Factory) *cobra.Command {
 		$ azion purge --urls "www.example.com,www.pudim.com"
 		$ azion purge --cachekey "www.domain.com/@@cookie_name=cookie_value,www.domain.com/test.js"
 		`),
+		// An item left outside the flags ("--urls a b") would otherwise be
+		// dropped, and the purge reported as done without it.
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) != 0 {
+				return msg.ErrorUnexpectedArguments
+			}
+			return nil
+		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return purge.Run(context.Background(), cmd, f)
 		},
@@ -67,6 +76,12 @@ func NewCobraCmd(purge *PurgeCmd, f *cmdutil.Factory) *cobra.Command {
 }
 
 func (purge *PurgeCmd) Run(ctx context.Context, cmd *cobra.Command, f *cmdutil.Factory) error {
+	// An empty --layer is refused: the client would leave it out and the API
+	// would purge its default layer, which is not what was asked for.
+	if strings.TrimSpace(purge.Layer) == "" {
+		return msg.ErrorEmptyLayer
+	}
+
 	// One request per purge type asked for, in this order.
 	type request struct {
 		purgeType string
