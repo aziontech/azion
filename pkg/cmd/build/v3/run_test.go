@@ -349,3 +349,32 @@ func TestBuildCmd_run_aliasEnv(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildCmd_run_quotesThePreset(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	var captured string
+	b := &BuildCmd{
+		Io: iostreams.System(),
+		GetAzionJsonContent: func(string) (*contracts.AzionApplicationOptionsV3, error) {
+			return &contracts.AzionApplicationOptionsV3{}, nil
+		},
+		WriteAzionJsonContent: func(*contracts.AzionApplicationOptionsV3, string) error { return nil },
+		CommandRunner: func(*cmdutil.Factory, string, []string) (string, error) {
+			return "", nil
+		},
+		CommandRunInteractive: func(_ *cmdutil.Factory, comm string) error {
+			captured = comm
+			return nil
+		},
+		f: &cmdutil.Factory{IOStreams: iostreams.System(), Config: viper.New()},
+	}
+
+	err := b.run(&contracts.BuildInfoV3{Preset: "x'$(id)'x; id #"}, &[]string{})
+	if err != nil {
+		t.Fatalf("run() error = %v", err)
+	}
+	if want := `build --preset 'x'\''$(id)'\''x; id #'`; !strings.HasSuffix(captured, want) {
+		t.Errorf("command = %s, want it to end in %s", captured, want)
+	}
+}
