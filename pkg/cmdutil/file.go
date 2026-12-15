@@ -13,7 +13,9 @@ func WriteDetailsToFile(data []byte, outPath string) error {
 		return err
 	}
 
-	err = os.WriteFile(outPath, data, 0644)
+	// Exports hold account data (editors' emails, domains, IDs), so a new
+	// file is readable by its owner only. An existing file keeps its mode.
+	err = os.WriteFile(outPath, data, 0o600)
 	if err != nil {
 		return err
 	}

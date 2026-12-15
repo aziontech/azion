@@ -1,0 +1,15 @@
+{
+  "count": 1,
+  "total_pages": 1,
+  "page": 1,
+  "page_size": 50,
+  "results": [
+    {
+      "id": 1337,
+      "name": "a-workload-name-longer-than-thirty-bytes",
+      "workload_domain": "a1b2c3d4e5.map.azionedge.net",
+      "version_id": "W7A2B9C1",
+      "version_state": "ready"
+    }
+  ]
+}
