@@ -12,6 +12,8 @@ jobs:
       contents: write
       pull-requests: write
     runs-on: ubuntu-latest
+    environment:
+      name: production
     container:
       image: golang:1.26.12
     outputs:
