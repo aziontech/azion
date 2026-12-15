@@ -1,0 +1,51 @@
+package purge
+
+import (
+	"strings"
+
+	"github.com/AlecAivazis/survey/v2"
+	msg "github.com/aziontech/azion-cli/messages/purge"
+	api "github.com/aziontech/azion-cli/pkg/api/v6/purge"
+)
+
+// purgeTypes maps what the prompt shows to the purge type the API expects.
+var purgeTypes = map[string]string{
+	"URL":       api.TypeURL,
+	"Wildcard":  api.TypeWildcard,
+	"Cache Key": api.TypeCacheKey,
+}
+
+func getPurgeType() (string, error) {
+	answer := ""
+	prompt := &survey.Select{
+		Message: msg.AskPurgeType,
+		Options: []string{"URL", "Wildcard", "Cache Key"},
+	}
+	if err := survey.AskOne(prompt, &answer); err != nil {
+		return "", err
+	}
+	return purgeTypes[answer], nil
+}
+
+func askForInput() ([]string, error) {
+	var userInput string
+	prompt := &survey.Input{
+		Message: msg.AskForInput,
+	}
+	if err := survey.AskOne(prompt, &userInput, survey.WithKeepFilter(true)); err != nil {
+		return []string{}, err
+	}
+	return splitItems(userInput), nil
+}
+
+// splitItems reads a comma-separated list, dropping the spaces around each
+// item and any empty one.
+func splitItems(list string) []string {
+	items := []string{}
+	for _, item := range strings.Split(list, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
+}

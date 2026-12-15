@@ -110,8 +110,8 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 
 	want := []string{
 		"build", "completion", "create", "delete", "deploy", "describe", "dev",
-		"init", "link", "list", "login", "logout", "profiles", "reset", "update",
-		"version", "whoami",
+		"init", "link", "list", "login", "logout", "profiles", "purge", "reset",
+		"update", "version", "whoami",
 	}
 	got := make([]string, 0, len(v6))
 	for name := range v6 {

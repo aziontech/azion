@@ -52,6 +52,7 @@ import (
 	apiFirewallsV6 "github.com/aziontech/azion-cli/pkg/api/v6/firewalls"
 	apiFunctionsV6 "github.com/aziontech/azion-cli/pkg/api/v6/functions"
 	apiNetworkListsV6 "github.com/aziontech/azion-cli/pkg/api/v6/networklists"
+	apiPurgeV6 "github.com/aziontech/azion-cli/pkg/api/v6/purge"
 	apiStorageV6 "github.com/aziontech/azion-cli/pkg/api/v6/storage"
 	apiWafsV6 "github.com/aziontech/azion-cli/pkg/api/v6/wafs"
 	apiWorkloadsV6 "github.com/aziontech/azion-cli/pkg/api/v6/workloads"
@@ -241,6 +242,10 @@ func FunctionsV6(f *cmdutil.Factory) *apiFunctionsV6.Client {
 
 func NetworkListsV6(f *cmdutil.Factory) *apiNetworkListsV6.Client {
 	return apiNetworkListsV6.NewClient(httpClient(f), apiV6URL(f), credential(f))
+}
+
+func PurgeV6(f *cmdutil.Factory) *apiPurgeV6.Client {
+	return apiPurgeV6.NewClient(httpClient(f), apiV6URL(f), credential(f))
 }
 
 // StorageV6 serves the v6 deploy's bucket and credentials. It always talks to

@@ -25,6 +25,7 @@ import (
 	"github.com/aziontech/azion-cli/pkg/cmd/profiles"
 	"github.com/aziontech/azion-cli/pkg/cmd/purge"
 	v3purge "github.com/aziontech/azion-cli/pkg/cmd/purge/v3"
+	v6purge "github.com/aziontech/azion-cli/pkg/cmd/purge/v6"
 	"github.com/aziontech/azion-cli/pkg/cmd/reset"
 	"github.com/aziontech/azion-cli/pkg/cmd/rollback"
 	"github.com/aziontech/azion-cli/pkg/cmd/sync"
@@ -47,8 +48,8 @@ import (
 // build, dev, deploy), the ones that touch no resource API (login, logout,
 // profiles, version, whoami, completion, reset), `create profile` /
 // `delete profile`, and the CRUD verbs for the resources that have a v6
-// implementation (application, function and storage). Every other resource
-// stays on v3 and v4 until it has one.
+// implementation (application, function and storage), and purge. Every other
+// resource stays on v3 and v4 until it has one.
 var children = []cmdregistry.Entry{
 	// Every generation.
 	cmdregistry.Any(completion.NewCmd),
@@ -96,4 +97,5 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V3Only(v3unlink.NewCmd),
 
 	cmdregistry.V6Only(deploycmd.NewV6Cmd),
+	cmdregistry.V6Only(v6purge.NewCmd),
 }
