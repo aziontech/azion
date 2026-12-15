@@ -17,8 +17,12 @@ func (c *Client) CreateRelease(ctx context.Context, deploymentID int64, resource
 
 	req := sdk.ReleaseCreateRequest{Origin: &sdk.ReleaseOrigin{Type: originType}}
 	for _, r := range resources {
+		// VersionId is an anyOf wrapper: a version short_id, or a marketplace
+		// tag for items the client holds. The CLI always sends the short_id.
+		versionID := r.VersionID
 		req.Resources = append(req.Resources, sdk.ReleaseCreateRequestResourcesInner{
-			ResourceId: r.ResourceID, ResourceType: r.ResourceType, VersionId: r.VersionID,
+			ResourceId: r.ResourceID, ResourceType: r.ResourceType,
+			VersionId: sdk.ReleaseCreateRequestResourcesInnerVersionId{String: &versionID},
 		})
 	}
 	logger.Debug("Release create request", zap.Int64("deployment_id", deploymentID), zap.Any("body", req))

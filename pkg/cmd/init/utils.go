@@ -77,7 +77,7 @@ func (cmd *initCmd) selectVulcanTemplates(vul *vulcanPkg.VulcanPkg) error {
 	// TODO: use later
 	cmdVulcanBuild := "build"
 	if len(cmd.preset) > 0 {
-		cmdVulcanBuild = fmt.Sprintf("%s --preset '%s' --only-generate-config", cmdVulcanBuild, cmd.preset)
+		cmdVulcanBuild += vulcanPkg.PresetArg(cmd.preset) + " --only-generate-config"
 	}
 
 	if cmd.aliasEnv {

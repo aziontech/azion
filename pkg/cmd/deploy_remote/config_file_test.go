@@ -90,6 +90,20 @@ func TestLocalDeployForwardsConfigFile(t *testing.T) {
 		}
 	})
 
+	t.Run("build step: a prefix with shell syntax stays inside the quotes", func(t *testing.T) {
+		var commands []string
+		s := newState(&commands)
+		s.OldPrefix = "x'$(id > /tmp/azion_poc)'x"
+		if err := s.build(); err != nil {
+			t.Fatalf("build() error = %v", err)
+		}
+		assertAll(t, commands, 2)
+		want := `--replacements '{"x'\''$(id \u003e /tmp/azion_poc)'\''x":"new"}'`
+		if !strings.Contains(commands[0], want) {
+			t.Errorf("command %q does not carry %s", commands[0], want)
+		}
+	})
+
 	t.Run("first run: name replacement and build", func(t *testing.T) {
 		var commands []string
 		if err := newState(&commands).bundlerInit(); err != nil {
@@ -118,5 +132,25 @@ func TestGenerateManifestCommand(t *testing.T) {
 	want := "build --preset 'nuxt' --only-generate-config --alias-env --config-file 'azion.staging.config.ts' --config-version 4"
 	if len(commands) != 1 || !strings.HasSuffix(commands[0], want) {
 		t.Fatalf("commands = %q, want one ending in %q", commands, want)
+	}
+}
+
+func TestGenerateManifestQuotesThePreset(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	var commands []string
+	f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+	cmd := NewDeployCmd(f)
+	cmd.commandRunInteractive = func(_ *cmdutil.Factory, comm string) error {
+		commands = append(commands, comm)
+		return nil
+	}
+	s := &DeployState{Cmd: cmd, F: f, Msgs: &[]string{}, Conf: &contracts.AzionApplicationOptions{Preset: "x'$(id)'x"}}
+
+	if err := s.generateManifest(); err != nil {
+		t.Fatalf("generateManifest() error = %v", err)
+	}
+	want := `build --preset 'x'\''$(id)'\''x' --only-generate-config`
+	if len(commands) != 1 || !strings.Contains(commands[0], want) {
+		t.Fatalf("commands = %q, want one carrying %s", commands, want)
 	}
 }

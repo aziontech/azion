@@ -48,7 +48,7 @@ func (cmd *initCmd) selectVulcanTemplates(vul *vulcanPkg.VulcanPkg) error {
 	cmdVulcanInit := "store init"
 	if len(cmd.preset) > 0 {
 		formatted := fmt.Sprintf(jsonTemplate, cmd.preset)
-		cmdVulcanInit = fmt.Sprintf("%s --config '%s'", cmdVulcanInit, formatted)
+		cmdVulcanInit += " --config " + vulcanPkg.QuoteArg(formatted)
 	}
 
 	// cmdVulcanBuild := "build"

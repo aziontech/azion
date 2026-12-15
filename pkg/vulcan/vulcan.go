@@ -1,9 +1,12 @@
 package vulcan
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -231,12 +234,49 @@ func checkVulcanMajor(currentVersion string, f *cmdutil.Factory, vulcan *VulcanP
 }
 
 // ConfigFileArg returns the --config-file option for the bundler, or an empty
-// string when no config file was given. The path is single-quoted for sh -c.
+// string when no config file was given. The path is quoted for the shell that
+// pkg/command runs commands with.
 func ConfigFileArg(configFile string) string {
+	return configFileArg(configFile, shellQuote)
+}
+
+func configFileArg(configFile string, quote func(string) string) string {
 	if configFile == "" {
 		return ""
 	}
-	return fmt.Sprintf(" --config-file %s", shellQuote(configFile))
+	return fmt.Sprintf(" --config-file %s", quote(configFile))
+}
+
+// PresetArg returns the --preset option for the bundler, or an empty string
+// when no preset was given. The preset can come from azion.json, so it is
+// quoted for the shell that pkg/command runs commands with.
+func PresetArg(preset string) string {
+	if preset == "" {
+		return ""
+	}
+	return " --preset " + shellQuote(preset)
+}
+
+// barePreset matches the preset names that no shell reads as anything but a
+// plain word, so they are safe to pass without quotes.
+var barePreset = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
+
+// BuildPresetArg returns the --preset option for the build command, whose
+// invocation is shown to the user and copied to the structured output. A
+// plain preset name is left as it always was shown, without quotes; any other
+// value is quoted like PresetArg does.
+func BuildPresetArg(preset string) string {
+	if barePreset.MatchString(preset) {
+		return " --preset " + preset
+	}
+	return PresetArg(preset)
+}
+
+// QuoteArg quotes s as one literal argument for the shell that pkg/command
+// runs commands with. Any value that is not a constant goes through it before
+// it is added to a command string.
+func QuoteArg(s string) string {
+	return shellQuote(s)
 }
 
 // ArgsPathArg returns the --args-path option for the bundler, pointing to the
@@ -249,9 +289,68 @@ func ArgsPathArg(configDir string) string {
 	return fmt.Sprintf(" --args-path %s", shellQuote(filepath.Join(configDir, "args.json")))
 }
 
-// shellQuote single-quotes s for sh -c, escaping any single quote inside it.
+// ReplacementsArg returns the --replacements option for the bundler's
+// "config replace" command. The values come from azion.json, the manifest and
+// user input, so the JSON is quoted for the shell that runs the command and
+// never interpolated by hand.
+func ReplacementsArg(replacements map[string]string) (string, error) {
+	return replacementsArg(replacements, shellQuote)
+}
+
+func replacementsArg(replacements map[string]string, quote func(string) string) (string, error) {
+	replacementsJSON, err := json.Marshal(replacements)
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal replacements: %w", err)
+	}
+	return " --replacements " + quote(string(replacementsJSON)), nil
+}
+
+// ConfigReplaceArgsForSH returns the --replacements and --config-file options
+// of "config replace" quoted for sh, for a caller that runs the command with
+// sh -c on every platform instead of going through pkg/command.
+func ConfigReplaceArgsForSH(replacements map[string]string, configFile string) (string, error) {
+	arg, err := replacementsArg(replacements, shQuote)
+	if err != nil {
+		return "", err
+	}
+	return arg + configFileArg(configFile, shQuote), nil
+}
+
+// shellQuote single-quotes s for the shell that pkg/command runs commands
+// with: sh -c, or powershell -Command on Windows.
 func shellQuote(s string) string {
+	return quoteFor(runtime.GOOS, s)
+}
+
+// quoteFor single-quotes s so that the shell of the given GOOS reads it as one
+// literal argument, whatever it contains.
+func quoteFor(goos, s string) string {
+	if goos == "windows" {
+		return powershellQuote(s)
+	}
+	return shQuote(s)
+}
+
+// shQuote single-quotes s for sh, escaping any single quote inside it.
+func shQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// powershellQuote single-quotes s for PowerShell, where a quote is escaped by
+// doubling it. PowerShell also reads the typographic quotes U+2018 to U+201B
+// as single quotes, so those are doubled as well.
+func powershellQuote(s string) string {
+	var b strings.Builder
+	b.WriteByte('\'')
+	for _, r := range s {
+		switch r {
+		case '\'', '\u2018', '\u2019', '\u201a', '\u201b':
+			b.WriteRune(r)
+		}
+		b.WriteRune(r)
+	}
+	b.WriteByte('\'')
+	return b.String()
 }
 
 // CheckConfigFile fails early when the given azion.config file does not exist,
