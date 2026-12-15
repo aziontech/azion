@@ -1,0 +1,8 @@
+{
+  "name": "SUUPA_WORKLOAD",
+  "infrastructure": 2,
+  "tls": { "minimum_version": "tls_1_2" },
+  "bindings": [
+    { "environment_id": 7, "deployment_id": 9, "domains": [{ "domain": "www.example.com" }] }
+  ]
+}

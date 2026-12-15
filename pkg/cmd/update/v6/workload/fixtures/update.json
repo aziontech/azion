@@ -1,0 +1,7 @@
+{
+  "id": 1337,
+  "name": "renamed",
+  "bindings": [
+    { "environment_id": 7, "deployment_id": 9, "domains": [{ "domain": "www.example.com" }] }
+  ]
+}
