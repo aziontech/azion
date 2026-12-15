@@ -141,3 +141,19 @@ func TestPresetArgReachesTheShellAsOneArgument(t *testing.T) {
 		})
 	}
 }
+
+// TestBuildPresetArg checks that a plain preset name keeps the form the build
+// output always showed, and that anything else is quoted.
+func TestBuildPresetArg(t *testing.T) {
+	for _, preset := range []string{"javascript", "next", "Vue", "my-preset", "my_preset2"} {
+		if got, want := BuildPresetArg(preset), " --preset "+preset; got != want {
+			t.Errorf("BuildPresetArg(%q) = %s, want %s", preset, got, want)
+		}
+	}
+	notPlain := append([]string{"", "-rf", "2fast", "a b", "a.b", "a/b", "a;id", "a$(id)", "a`id`", "a|b", "a&b", "a\nb", "a\u2019b", "é"}, hostileValues[1:]...)
+	for _, preset := range notPlain {
+		if got, want := BuildPresetArg(preset), PresetArg(preset); got != want {
+			t.Errorf("BuildPresetArg(%q) = %s, want the quoted %s", preset, got, want)
+		}
+	}
+}

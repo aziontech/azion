@@ -44,7 +44,7 @@ func TestBuildConfigFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("run() error = %v", err)
 		}
-		if !strings.Contains(captured, "build --preset 'javascript' --config-file '"+configFile+"'") {
+		if !strings.Contains(captured, "build --preset javascript --config-file '"+configFile+"'") {
 			t.Errorf("command = %q, want it to forward --config-file", captured)
 		}
 	})

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -254,6 +255,21 @@ func PresetArg(preset string) string {
 		return ""
 	}
 	return " --preset " + shellQuote(preset)
+}
+
+// barePreset matches the preset names that no shell reads as anything but a
+// plain word, so they are safe to pass without quotes.
+var barePreset = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
+
+// BuildPresetArg returns the --preset option for the build command, whose
+// invocation is shown to the user and copied to the structured output. A
+// plain preset name is left as it always was shown, without quotes; any other
+// value is quoted like PresetArg does.
+func BuildPresetArg(preset string) string {
+	if barePreset.MatchString(preset) {
+		return " --preset " + preset
+	}
+	return PresetArg(preset)
 }
 
 // QuoteArg quotes s as one literal argument for the shell that pkg/command
