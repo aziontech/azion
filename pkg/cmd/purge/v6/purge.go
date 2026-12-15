@@ -2,6 +2,7 @@ package purge
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/MakeNowJust/heredoc"
@@ -116,6 +117,9 @@ func (purge *PurgeCmd) Run(ctx context.Context, cmd *cobra.Command, f *cmdutil.F
 	for _, r := range requests {
 		if len(r.items) == 0 {
 			return msg.ErrorNoItems
+		}
+		if slices.Contains(r.items, "") {
+			return msg.ErrorEmptyItem
 		}
 		if r.purgeType == api.TypeWildcard && len(r.items) > 1 {
 			logger.Debug("More than one URL for wildcard", zap.Int("Amount of URLs", len(r.items)))

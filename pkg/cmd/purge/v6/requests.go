@@ -42,13 +42,15 @@ func askForInput() ([]string, error) {
 }
 
 // splitItems reads a comma-separated list, dropping the spaces around each
-// item and any empty one.
+// item. An empty item is kept, so that Run refuses the list: dropping it would
+// purge the rest and report the whole list as done.
 func splitItems(list string) []string {
-	items := []string{}
-	for _, item := range strings.Split(list, ",") {
-		if item = strings.TrimSpace(item); item != "" {
-			items = append(items, item)
-		}
+	if strings.TrimSpace(list) == "" {
+		return []string{}
+	}
+	items := strings.Split(list, ",")
+	for i := range items {
+		items[i] = strings.TrimSpace(items[i])
 	}
 	return items
 }

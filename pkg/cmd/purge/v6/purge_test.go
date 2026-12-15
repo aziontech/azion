@@ -94,9 +94,26 @@ func TestPurge(t *testing.T) {
 			name:      "no items",
 			request:   httpmock.REST("POST", "workspace/purge/url"),
 			response:  httpmock.JSONFromFile("./fixtures/response.json"),
-			args:      []string{"--urls", " , "},
+			args:      []string{"--urls", "  "},
 			err:       msg.ErrorNoItems,
 			expectErr: true,
+		},
+		{
+			name:      "empty item in the list",
+			request:   httpmock.REST("POST", "workspace/purge/url"),
+			response:  httpmock.JSONFromFile("./fixtures/response.json"),
+			args:      []string{"--urls", "www.example.com/a,,www.example.com/b"},
+			err:       msg.ErrorEmptyItem,
+			expectErr: true,
+		},
+		{
+			name:         "empty item typed",
+			request:      httpmock.REST("POST", "workspace/purge/cachekey"),
+			response:     httpmock.JSONFromFile("./fixtures/response.json"),
+			mockInput:    func() ([]string, error) { return splitItems("www.example.com/a, "), nil },
+			mockGetPurge: func() (string, error) { return "cachekey", nil },
+			err:          msg.ErrorEmptyItem,
+			expectErr:    true,
 		},
 		{
 			name:      "item outside the flags",
@@ -237,8 +254,10 @@ func TestPurgePromptErrors(t *testing.T) {
 }
 
 func TestSplitItems(t *testing.T) {
-	assert.Equal(t, []string{"a", "b"}, splitItems(" a ,b,, "))
+	assert.Equal(t, []string{"a", "b"}, splitItems(" a ,b "))
+	assert.Equal(t, []string{"a", "", "b", ""}, splitItems("a,,b,"))
 	assert.Empty(t, splitItems(""))
+	assert.Empty(t, splitItems("  "))
 }
 
 // Every choice the prompt offers maps to the purge type the API expects: the
@@ -269,6 +288,7 @@ func TestPurgeRefusesBadInputBeforeAnyRequest(t *testing.T) {
 		"item outside the flags":        {[]string{"--urls", "a", "b"}, msg.ErrorUnexpectedArguments},
 		"only items outside the flags":  {[]string{"a"}, msg.ErrorUnexpectedArguments},
 		"empty layer":                   {[]string{"--urls", "a", "--layer", ""}, msg.ErrorEmptyLayer},
+		"empty item after a good flag":  {[]string{"--urls", "a", "--cachekey", "b,"}, msg.ErrorEmptyItem},
 		"blank layer, nothing to purge": {[]string{"--layer", " "}, msg.ErrorEmptyLayer},
 	} {
 		t.Run(name, func(t *testing.T) {
