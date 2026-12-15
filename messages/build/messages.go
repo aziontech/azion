@@ -18,6 +18,12 @@ var (
 	FlagAliasEnv          = "If sent, the --alias-env option is forwarded to Bundler during the build phase"
 )
 
+// Used only by the v4 command tree: it names 'azion list presets', a command
+// the v3 tree does not offer, so v3 keeps FlagTemplate.
+var (
+	FlagPreset = "The Application's preset (e.g., astro); Inform this flag if you wish to change the project's preset during build. Run 'azion list presets' to see every available preset"
+)
+
 // Used only by the v3 command tree
 var (
 	IsFirewall             = "Indicates whether the function to be run is intended for the Firewall"

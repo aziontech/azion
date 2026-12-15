@@ -105,15 +105,14 @@ func NewCobraCmd(link *LinkCmd, f *cmdutil.Factory) *cobra.Command {
 	cobraCmd := &cobra.Command{
 		Use:           msg.EdgeApplicationsLinkUsage,
 		Short:         msg.EdgeApplicationsLinkShortDescription,
-		Long:          msg.EdgeApplicationsLinkLongDescription,
+		Long:          msg.EdgeApplicationsLinkLongDescription + msg.LinkPresetsHint,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Example: heredoc.Doc(`
 		$ azion link
 		$ azion link --help
-		$ azion link --name "thisisatest" --preset hexo
-		$ azion link --preset astro
-		$ azion link --name "thisisatest" --preset eleventy
+		$ azion link --name "thisisatest" --preset astro
+		$ azion list presets   # every value --preset accepts
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			info.GlobalFlagAll = f.GlobalFlagAll
@@ -122,7 +121,7 @@ func NewCobraCmd(link *LinkCmd, f *cmdutil.Factory) *cobra.Command {
 	}
 
 	cobraCmd.Flags().StringVar(&info.Name, "name", "", msg.EdgeApplicationsLinkFlagName)
-	cobraCmd.Flags().StringVar(&info.Preset, "preset", "", msg.EdgeApplicationsLinkFlagTemplate)
+	cobraCmd.Flags().StringVar(&info.Preset, "preset", "", msg.FlagPreset)
 	cobraCmd.Flags().StringVar(&info.packageManager, "package-manager", "", msg.FLAG_PACKAGE_MANAGE)
 	cobraCmd.Flags().BoolVar(&info.Auto, "auto", false, msg.LinkFlagAuto)
 	cobraCmd.Flags().StringVar(&info.remote, "remote", "", msg.FLAG_REMOTE)
