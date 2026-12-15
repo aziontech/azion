@@ -39,6 +39,7 @@ func TestClientsUseTheExpectedBaseURL(t *testing.T) {
 	const (
 		legacy  = "api_url"
 		v4      = "api_v4_url"
+		v6      = "api_v6_url"
 		storage = "storage_url"
 	)
 
@@ -80,6 +81,9 @@ func TestClientsUseTheExpectedBaseURL(t *testing.T) {
 		{"Variables", func(f *cmdutil.Factory) { Variables(f) }, legacy},
 
 		{"Storage", func(f *cmdutil.Factory) { Storage(f) }, storage},
+
+		// owned by API v6: a v6 account's purge must never reach the v4 API
+		{"PurgeV6", func(f *cmdutil.Factory) { PurgeV6(f) }, v6},
 	}
 
 	for _, tt := range cases {

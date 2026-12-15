@@ -8,6 +8,9 @@ import (
 	api "github.com/aziontech/azion-cli/pkg/api/v6/purge"
 )
 
+// purgeTypeOptions is what the prompt shows, in this order.
+var purgeTypeOptions = []string{"URL", "Wildcard", "Cache Key"}
+
 // purgeTypes maps what the prompt shows to the purge type the API expects.
 var purgeTypes = map[string]string{
 	"URL":       api.TypeURL,
@@ -19,7 +22,7 @@ func getPurgeType() (string, error) {
 	answer := ""
 	prompt := &survey.Select{
 		Message: msg.AskPurgeType,
-		Options: []string{"URL", "Wildcard", "Cache Key"},
+		Options: purgeTypeOptions,
 	}
 	if err := survey.AskOne(prompt, &answer); err != nil {
 		return "", err

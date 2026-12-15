@@ -224,3 +224,19 @@ func TestSplitItems(t *testing.T) {
 	assert.Equal(t, []string{"a", "b"}, splitItems(" a ,b,, "))
 	assert.Empty(t, splitItems(""))
 }
+
+// Every choice the prompt offers maps to the purge type the API expects: the
+// command tests mock the prompt, so nothing else would catch a wrong mapping.
+func TestPurgeTypeOptionsMapToTheAPITypes(t *testing.T) {
+	want := map[string]string{
+		"URL":       "url",
+		"Wildcard":  "wildcard",
+		"Cache Key": "cachekey",
+	}
+
+	assert.Equal(t, want, purgeTypes)
+	assert.Len(t, purgeTypeOptions, len(want))
+	for _, option := range purgeTypeOptions {
+		assert.Contains(t, want, option, "the prompt offers %q, which maps to no purge type", option)
+	}
+}
