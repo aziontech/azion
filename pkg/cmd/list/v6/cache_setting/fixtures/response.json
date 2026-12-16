@@ -1,0 +1,28 @@
+{
+  "count": 2,
+  "total_pages": 1,
+  "page": 1,
+  "page_size": 50,
+  "results": [
+    {
+      "id": 107313,
+      "name": "phototypesetting",
+      "browser_cache": { "behavior": "override", "max_age": 3600 },
+      "modules": {
+        "cache": {
+          "behavior": "honor",
+          "max_age": 60,
+          "tiered_cache": { "enabled": true, "topology": "nearest-region" }
+        }
+      }
+    },
+    {
+      "id": 107314,
+      "name": "a-cache-setting-name-longer-than-thirty-bytes",
+      "browser_cache": { "behavior": "no-cache", "max_age": 0 },
+      "modules": {
+        "cache": { "behavior": "override", "max_age": 120, "tiered_cache": null }
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "from file",
+  "modules": {
+    "cache": { "behavior": "override", "max_age": 120 }
+  }
+}

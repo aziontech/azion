@@ -1,0 +1,7 @@
+{
+  "name": "from file",
+  "browser_cache": { "behavior": "no-cache" },
+  "modules": {
+    "cache": { "behavior": "override", "max_age": 120, "stale_cache": { "enabled": true } }
+  }
+}

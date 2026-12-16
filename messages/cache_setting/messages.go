@@ -1,6 +1,6 @@
 package cachesetting
 
-// Used by both the v3 and the v4 command trees.
+// Used by the v3 and v4 command trees; the v6 tree uses most of them too.
 var (
 	// [ general ]
 	Usage                        = "cache-setting"
@@ -51,12 +51,24 @@ var (
 	FlagCachingForPostEnabled    = "Whether caching for post is active or not"
 )
 
+// Used by the v4 and v6 command trees.
+var (
+	FlagBrowserCacheMaxAge   = "Defines how long content is cached by the web browser before it expires"
+	FlagTieredCachingEnabled = "Whether tiered caching is active or not"
+)
+
 // Used only by the v4 command tree.
 var (
 	FlagBrowserCacheSettingsFormerName = "Deprecated: use --browser-cache-behavior instead"
 	FlagBrowserCacheBehavior           = "Configures how the browser handles cached content: 'honor' or 'override'"
-	FlagBrowserCacheMaxAge             = "Defines how long content is cached by the web browser before it expires"
-	FlagTieredCachingEnabled           = "Whether tiered caching is active or not"
+)
+
+// Used only by the v6 command tree.
+var (
+	FlagBrowserCacheBehaviorV6 = "Configures how the browser handles cached content: 'honor', 'override' or 'no-cache'"
+	FlagCacheByQueryStringV6   = "How Query String variations segregate the cache: 'ignore', 'all', 'allowlist' or 'denylist'"
+	FlagCacheByCookiesV6       = "How cookies segregate the cache: 'ignore', 'all', 'allowlist' or 'denylist'"
+	FlagUpdateFile             = "Path to a JSON file containing the attributes of the Cache Settings configuration to change; you can use - for reading from stdin"
 )
 
 // Used only by the v3 command tree (bug-fix-only; see doc/plan.md).
