@@ -202,6 +202,11 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 				preset := gjson.Get(string(fileContent), "preset")
 				if preset.Exists() && preset.String() != "" {
 					info.Preset = preset.String()
+					// info.json can come from a cloned repository: refuse an
+					// invalid preset before it is printed to the terminal.
+					if err := vulcanPkg.CheckPreset(info.Preset); err != nil {
+						return err
+					}
 					logger.Debug("Preset loaded from info.json", zap.String("preset", info.Preset))
 					logger.FInfoFlags(cmd.Io.Out, fmt.Sprintf(msg.PresetAutoDetected, info.Preset), cmd.F.Format, cmd.F.Out)
 					msgs = append(msgs, fmt.Sprintf(msg.PresetAutoDetected, info.Preset))
@@ -223,6 +228,9 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 		}
 
 		if cleanConfig {
+			if err = checkOnlyAzionFiles(info.projectPath); err != nil {
+				return err
+			}
 			if err = cmd.CleanDir(info.projectPath); err != nil {
 				logger.Debug("Error while trying to clean azion directory", zap.Error(err))
 				return err

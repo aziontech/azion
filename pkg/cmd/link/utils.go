@@ -1,12 +1,14 @@
 package link
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 
 	"github.com/AlecAivazis/survey/v2"
 	msg "github.com/aziontech/azion-cli/messages/init"
+	msgLink "github.com/aziontech/azion-cli/messages/link"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	vulcanPkg "github.com/aziontech/azion-cli/pkg/vulcan"
 	helpers "github.com/aziontech/azion-cli/utils"
@@ -37,6 +39,30 @@ func shouldFetch(cmd *LinkCmd, info *LinkInfo) (shouldFetchTemplates, cleanConfi
 		return true, true
 	}
 	return helpers.Confirm(info.GlobalFlagAll, "This project was already configured. Do you want to override the previous configuration? (y/N)", false), false
+}
+
+// checkOnlyAzionFiles fails when dir holds anything but the files the CLI
+// writes to the configuration directory. The directory is removed with all it
+// holds before it is written again, and --config-dir can point to one that
+// also keeps files of the project.
+func checkOnlyAzionFiles(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	for _, entry := range entries {
+		switch entry.Name() {
+		case "azion.json", "args.json", "files.json":
+			if !entry.IsDir() {
+				continue
+			}
+		}
+		return fmt.Errorf(msgLink.ErrorConfigDirNotOnlyAzion.Error(), dir, entry.Name())
+	}
+	return nil
 }
 
 func askForInput(msg string, defaultIn string) (string, error) {

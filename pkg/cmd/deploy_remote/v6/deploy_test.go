@@ -956,3 +956,16 @@ func TestInvalidPresetIsRefusedBeforeAnyCall(t *testing.T) {
 		assert.Empty(t, api.Calls)
 	})
 }
+
+// A dry run runs no step, so it shows the plan whatever the preset is.
+func TestDryRunDoesNotCheckThePreset(t *testing.T) {
+	project(t, siteManifest)
+	api := &API{}
+	r, conf, out := runner(t, api, Options{DryRun: true})
+	conf.Preset = "x'$(id)'x"
+	r.Opts.SkipBuild = false
+
+	require.NoError(t, r.Run(context.Background()))
+	assert.Empty(t, api.Calls)
+	assert.Contains(t, out.String(), "Functions: 1 Draft(s)")
+}

@@ -87,9 +87,10 @@ func (r *Runner) Run(parent context.Context) error {
 	}
 	// The preset goes to the bundler through a shell: refuse an invalid one
 	// before any step changes local or remote state. It is only checked when
-	// this run sends it: a first run ignores --skip-build, and a later run
-	// with --skip-build applies the manifest it already has.
-	if deploy.UsesPreset(conf.NotFirstRun, r.Opts.SkipBuild) {
+	// this run sends it: a first run ignores --skip-build, a later run with
+	// --skip-build applies the manifest it already has, and a dry run runs no
+	// step at all.
+	if !r.Opts.DryRun && deploy.UsesPreset(conf.NotFirstRun, r.Opts.SkipBuild) {
 		if err := vulcanPkg.CheckPreset(conf.Preset); err != nil {
 			return err
 		}
