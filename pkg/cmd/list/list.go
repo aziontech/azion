@@ -5,6 +5,7 @@ import (
 	msg "github.com/aziontech/azion-cli/messages/list"
 	"github.com/aziontech/azion-cli/pkg/apiversion"
 	personalToken "github.com/aziontech/azion-cli/pkg/cmd/list/personal_token"
+	presets "github.com/aziontech/azion-cli/pkg/cmd/list/presets"
 	v3CacheSetting "github.com/aziontech/azion-cli/pkg/cmd/list/v3/cache_setting"
 	v3Domain "github.com/aziontech/azion-cli/pkg/cmd/list/v3/domain"
 	v3EdgeApplications "github.com/aziontech/azion-cli/pkg/cmd/list/v3/edge_applications"
@@ -30,7 +31,6 @@ import (
 	// v4Kv "github.com/aziontech/azion-cli/pkg/cmd/list/v4/kv"
 	v4NetworkList "github.com/aziontech/azion-cli/pkg/cmd/list/v4/network_list"
 	v4Origin "github.com/aziontech/azion-cli/pkg/cmd/list/v4/origin"
-	v4Presets "github.com/aziontech/azion-cli/pkg/cmd/list/v4/presets"
 	v4RuleEngine "github.com/aziontech/azion-cli/pkg/cmd/list/v4/rule_engine"
 	v4Storage "github.com/aziontech/azion-cli/pkg/cmd/list/v4/storage"
 	v4Waf "github.com/aziontech/azion-cli/pkg/cmd/list/v4/waf"
@@ -106,7 +106,7 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V4Only(v4WafExceptions.NewCmd),
 	cmdregistry.V4Only(v4DigitalCertificate.NewCmd),
 	cmdregistry.V4Only(v4Crl.NewCmd),
-	cmdregistry.V4Only(v4Presets.NewCmd),
+	cmdregistry.V4V6(presets.NewCmd),
 	cmdregistry.V3Only(v3EdgeApplications.NewCmd),
 	cmdregistry.V3Only(v3RuleEngine.NewCmd),
 	cmdregistry.V3Only(v3Domain.NewCmd),
@@ -124,6 +124,7 @@ var examples = map[apiversion.Version]string{
 		$ azion list --help
 		$ azion list application -h
 		$ azion list function -h
+		$ azion list presets
 		$ azion list storage bucket -h
 		$ azion list storage object -h
 		$ azion list workload -h

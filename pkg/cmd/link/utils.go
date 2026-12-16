@@ -1,12 +1,14 @@
 package link
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 
 	"github.com/AlecAivazis/survey/v2"
 	msg "github.com/aziontech/azion-cli/messages/init"
+	msgLink "github.com/aziontech/azion-cli/messages/link"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	vulcanPkg "github.com/aziontech/azion-cli/pkg/vulcan"
 	helpers "github.com/aziontech/azion-cli/utils"
@@ -25,26 +27,57 @@ func shouldDevDeploy(info *LinkInfo, msg string, defaultYes bool) bool {
 	return helpers.Confirm(info.GlobalFlagAll, msg, defaultYes)
 }
 
-func shouldFetch(cmd *LinkCmd, info *LinkInfo) (bool, error) {
-	var err error
-	var shouldFetchTemplates bool
-	if empty, _ := cmd.IsDirEmpty(info.projectPath); !empty {
-		if info.GlobalFlagAll || info.Auto {
-			shouldFetchTemplates = true
-		} else {
-			return helpers.Confirm(info.GlobalFlagAll, "This project was already configured. Do you want to override the previous configuration? (y/N)", false), nil
-		}
+// shouldFetch reports whether the project is to be configured and whether the
+// existing configuration directory is to be cleaned first. It removes nothing:
+// the caller cleans the directory once the new configuration is known to be
+// valid, so a refused value does not leave the project without either.
+func shouldFetch(cmd *LinkCmd, info *LinkInfo) (shouldFetchTemplates, cleanConfig bool) {
+	if empty, _ := cmd.IsDirEmpty(info.projectPath); empty {
+		return true, false
+	}
+	if info.GlobalFlagAll || info.Auto {
+		return true, true
+	}
+	return helpers.Confirm(info.GlobalFlagAll, "This project was already configured. Do you want to override the previous configuration? (y/N)", false), false
+}
 
-		if shouldFetchTemplates {
-			err = cmd.CleanDir(info.projectPath)
-			if err != nil {
-				logger.Debug("Error while trying to clean azion directory", zap.Error(err))
-				return false, err
+// checkOnlyAzionFiles fails when dir holds anything but the files the CLI
+// writes to the configuration directory. The directory is removed with all it
+// holds before it is written again, and --config-dir can point to one that
+// also keeps files of the project.
+//
+// A dir that is a symbolic link is not read: cleaning it removes the link and
+// leaves its target as it is, so there is nothing to protect, and reading it
+// would put the name of a file from outside the project in the error.
+func checkOnlyAzionFiles(dir string) error {
+	info, err := os.Lstat(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	for _, entry := range entries {
+		switch entry.Name() {
+		case "azion.json", "args.json", "files.json":
+			if !entry.IsDir() {
+				continue
 			}
 		}
-		return shouldFetchTemplates, nil
+		return fmt.Errorf(msgLink.ErrorConfigDirNotOnlyAzion.Error(), dir, entry.Name())
 	}
-	return true, nil
+	return nil
 }
 
 func askForInput(msg string, defaultIn string) (string, error) {

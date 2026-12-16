@@ -1,6 +1,6 @@
 package presets
 
-// Used only by the v4 command tree.
+// Used by both the v4 and the v6 command trees.
 var (
 	Usage            = "presets"
 	ShortDescription = "Displays the available presets in a list"

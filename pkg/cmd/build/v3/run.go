@@ -25,7 +25,10 @@ func (b *BuildCmd) run(fields *contracts.BuildInfoV3, msgs *[]string) error {
 	var vulcanParams string
 
 	if fields.Preset != "" {
-		vulcanParams = vulcanPkg.BuildPresetArg(fields.Preset)
+		vulcanParams, err = vulcanPkg.BuildPresetArg(fields.Preset)
+		if err != nil {
+			return err
+		}
 		conf.Preset = fields.Preset
 	}
 

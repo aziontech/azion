@@ -236,7 +236,7 @@ func (rc *ResourceContext) runConfigReplace(originalName, newName string) error 
 	}
 
 	vul := vulcanPkg.For(rc.Factory)
-	command := vul.Command("", "config replace"+args, rc.Factory)
+	command := vulcanPkg.ForSH(vul.Command("", "config replace"+args, rc.Factory))
 	logger.Debug("Running the following command", zap.Any("Command", command))
 
 	cmd := exec.Command("sh", "-c", command)

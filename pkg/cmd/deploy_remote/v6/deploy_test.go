@@ -13,6 +13,7 @@ import (
 
 	msg "github.com/aziontech/azion-cli/messages/deploy-remote"
 	manifestmsg "github.com/aziontech/azion-cli/messages/manifest"
+	vulcanmsg "github.com/aziontech/azion-cli/messages/vulcan"
 	apiDeployments "github.com/aziontech/azion-cli/pkg/api/v6/deployments"
 	apiEnvironments "github.com/aziontech/azion-cli/pkg/api/v6/environments"
 	. "github.com/aziontech/azion-cli/pkg/api/v6/v6test"
@@ -916,4 +917,55 @@ func TestManifestPurgeFails(t *testing.T) {
 	}
 
 	require.Error(t, stepRun(t, StepManifestPurge)(context.Background(), s))
+}
+
+// A later run with --skip-build applies the manifest it has and never sends
+// the preset to the bundler, so a preset it would refuse does not stop it.
+func TestSkipBuildDoesNotCheckThePresetItDoesNotUse(t *testing.T) {
+	project(t, siteManifest)
+	api := &API{}
+	r, conf, out := runner(t, api, Options{DryRun: true})
+	conf.Preset = "x'$(id)'x"
+
+	require.NoError(t, r.Run(context.Background()))
+	assert.Contains(t, out.String(), "Functions: 1 Draft(s)")
+}
+
+// A run that sends the preset to the bundler refuses an invalid one before
+// it calls the API or runs a command.
+func TestInvalidPresetIsRefusedBeforeAnyCall(t *testing.T) {
+	t.Run("a run that builds", func(t *testing.T) {
+		project(t, siteManifest)
+		api := &API{}
+		r, conf, _ := runner(t, api, Options{})
+		conf.Preset = "x'$(id)'x"
+		r.Opts.SkipBuild = false
+
+		require.ErrorIs(t, r.Run(context.Background()), vulcanmsg.ErrInvalidPreset)
+		assert.Empty(t, api.Calls)
+	})
+
+	t.Run("a first run, which ignores --skip-build", func(t *testing.T) {
+		project(t, siteManifest)
+		api := &API{}
+		r, conf, _ := runner(t, api, Options{})
+		conf.Preset = "x'$(id)'x"
+		conf.NotFirstRun = false
+
+		require.ErrorIs(t, r.Run(context.Background()), vulcanmsg.ErrInvalidPreset)
+		assert.Empty(t, api.Calls)
+	})
+}
+
+// A dry run runs no step, so it shows the plan whatever the preset is.
+func TestDryRunDoesNotCheckThePreset(t *testing.T) {
+	project(t, siteManifest)
+	api := &API{}
+	r, conf, out := runner(t, api, Options{DryRun: true})
+	conf.Preset = "x'$(id)'x"
+	r.Opts.SkipBuild = false
+
+	require.NoError(t, r.Run(context.Background()))
+	assert.Empty(t, api.Calls)
+	assert.Contains(t, out.String(), "Functions: 1 Draft(s)")
 }
