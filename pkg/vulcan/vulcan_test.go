@@ -269,13 +269,13 @@ func TestBundlerV6Override(t *testing.T) {
 
 	got := NewVulcanV6().Command("", "build --preset react", f)
 
-	if want := "npx --yes  'https://pkg.pr.new/@aziontech/bundler@700' build --preset react --config-version 6"; got != want {
+	if want := "npx --yes  https://pkg.pr.new/@aziontech/bundler@700 build --preset react --config-version 6"; got != want {
 		t.Errorf("Command() = %v, want %v", got, want)
 	}
 }
 
-// The override is quoted, so shell syntax in it stays inside the package
-// argument and runs nothing.
+// An override that is not a plain package spec is quoted, so shell syntax in
+// it stays inside the package argument and runs nothing.
 func TestBundlerV6OverrideIsQuoted(t *testing.T) {
 	logger.New(zapcore.DebugLevel)
 	t.Setenv("AZIONCLI_BUNDLER_V6", "pkg; id #")
@@ -285,6 +285,37 @@ func TestBundlerV6OverrideIsQuoted(t *testing.T) {
 
 	if want := "npx --yes  'pkg; id #' presets ls --config-version 6"; got != want {
 		t.Errorf("Command() = %v, want %v", got, want)
+	}
+}
+
+func TestOverrideArg(t *testing.T) {
+	tests := []struct{ override, want string }{
+		{"@aziontech/bundler@1.4.0", "@aziontech/bundler@1.4.0"},
+		{"https://pkg.pr.new/aziontech/bundler/@aziontech/bundler@main", "https://pkg.pr.new/aziontech/bundler/@aziontech/bundler@main"},
+		{"https://example.com/a%20sb.tgz", "'https://example.com/a%20sb.tgz'"},
+		{"-p evil", "'-p evil'"},
+		{"pkg$(id)", "'pkg$(id)'"},
+	}
+	for _, tt := range tests {
+		if got := overrideArg(tt.override); got != tt.want {
+			t.Errorf("overrideArg(%q) = %q, want %q", tt.override, got, tt.want)
+		}
+	}
+}
+
+// A caller that runs the command with sh on every platform gets the sh debug
+// prefix, and a command without the prefix is left as it is.
+func TestForSH(t *testing.T) {
+	tests := []struct{ goos, command, want string }{
+		{"windows", "$env:DEBUG = 'true'; npx --yes  pkg config replace", "DEBUG=true npx --yes  pkg config replace"},
+		{"windows", "npx --yes  pkg config replace", "npx --yes  pkg config replace"},
+		{"linux", "DEBUG=true npx --yes  pkg config replace", "DEBUG=true npx --yes  pkg config replace"},
+		{"linux", "npx --yes  pkg config replace", "npx --yes  pkg config replace"},
+	}
+	for _, tt := range tests {
+		if got := forSH(tt.goos, tt.command); got != tt.want {
+			t.Errorf("forSH(%s, %q) = %q, want %q", tt.goos, tt.command, got, tt.want)
+		}
 	}
 }
 

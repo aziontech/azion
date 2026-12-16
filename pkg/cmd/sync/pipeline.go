@@ -118,6 +118,7 @@ func (s *SyncState) writeIaC() error {
 	fileName := fmt.Sprintf("azion.config.%s", synch.IaCFormat)
 
 	vul := vulcanPkg.For(f)
-	command := vul.Command("", "manifest transform --output %s --entry %s", f)
-	return synch.CommandRunInteractive(f, fmt.Sprintf(command, fileName, "manifesttoconvert.json"))
+	// The command line is never used as a format, so a % in it stays a %.
+	params := fmt.Sprintf("manifest transform --output %s --entry %s", fileName, "manifesttoconvert.json")
+	return synch.CommandRunInteractive(f, vul.Command("", params, f))
 }

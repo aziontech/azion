@@ -96,8 +96,8 @@ func NewVulcan() *VulcanPkg {
 //
 // Setting AZIONCLI_BUNDLER_V6 to a package spec (for example a pkg.pr.new
 // build) runs that instead, to try a bundler change before it is published.
-// The value is not a constant, so it is quoted: the shell reads it as the one
-// package argument of npx, whatever it contains.
+// The value is not a constant, so it goes through overrideArg: the shell reads
+// it as the one package argument of npx, whatever it contains.
 func NewVulcanV6() *VulcanPkg {
 	override := os.Getenv("AZIONCLI_BUNDLER_V6")
 	if override == "" {
@@ -105,7 +105,7 @@ func NewVulcanV6() *VulcanPkg {
 	}
 	return &VulcanPkg{
 		Command: func(flags, params string, f *cmdutil.Factory) string {
-			cmd := fmt.Sprintf("npx --yes %s %s %s", flags, shellQuote(override), withConfigVersion(params, ConfigVersionV6))
+			cmd := fmt.Sprintf("npx --yes %s %s %s", flags, overrideArg(override), withConfigVersion(params, ConfigVersionV6))
 			if f.Logger.Debug {
 				cmd = debugPrefix() + cmd
 			}
@@ -114,6 +114,22 @@ func NewVulcanV6() *VulcanPkg {
 		CheckVulcanMajor: checkVulcanMajor,
 		ReadSettings:     token.ReadSettings,
 	}
+}
+
+// bareOverride matches the package specs that no shell reads as anything but a
+// plain word (a name with a scope and a version, a pkg.pr.new URL), so they
+// are safe to pass without quotes.
+var bareOverride = regexp.MustCompile(`^[A-Za-z0-9@][A-Za-z0-9@._:/+-]*$`)
+
+// overrideArg returns the AZIONCLI_BUNDLER_V6 package spec as one argument.
+// The build command is shown to the user and copied to the structured output,
+// so a plain spec is left as it always was shown, without quotes, like
+// BuildPresetArg does for a preset; any other value is quoted.
+func overrideArg(override string) string {
+	if bareOverride.MatchString(override) {
+		return override
+	}
+	return shellQuote(override)
 }
 
 // NewVulcanV3 runs edge-functions for API v3 projects. Its config version is
@@ -172,6 +188,20 @@ func debugPrefixFor(goos string) string {
 		return "$env:DEBUG = 'true'; "
 	}
 	return "DEBUG=true "
+}
+
+// ForSH rewrites a command built by VulcanPkg.Command for a caller that runs
+// it with sh -c on every platform, and not with the shell pkg/command picks:
+// on Windows the PowerShell debug prefix becomes the sh one.
+func ForSH(command string) string {
+	return forSH(runtime.GOOS, command)
+}
+
+func forSH(goos, command string) string {
+	if rest, ok := strings.CutPrefix(command, debugPrefixFor(goos)); ok {
+		return debugPrefixFor("") + rest
+	}
+	return command
 }
 
 func command(flags, params string, f *cmdutil.Factory) string {
