@@ -199,6 +199,16 @@ func TestUpdate(t *testing.T) {
 			err:  fmt.Errorf(msg.ErrorUpdateFileUnknownField.Error(), `"ttl"`),
 		},
 		{
+			name: "error file with a second JSON value is refused whole",
+			args: append([]string{"--file", "./fixtures/two_objects.json"}, ids...),
+			err:  utils.ErrorUnmarshalReader,
+		},
+		{
+			name: "error file with anything after the JSON value",
+			args: append([]string{"--file", "./fixtures/trailing_brace.json"}, ids...),
+			err:  utils.ErrorUnmarshalReader,
+		},
+		{
 			name: "error file that is not JSON",
 			args: append([]string{"--file", "./fixtures/not_json.txt"}, ids...),
 			err:  utils.ErrorUnmarshalReader,

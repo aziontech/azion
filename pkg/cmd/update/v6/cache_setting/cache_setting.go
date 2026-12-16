@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
@@ -180,6 +181,14 @@ func requestFromFile(path string, request *sdk.PatchedCacheSettingRequest) error
 		if field, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
 			return fmt.Errorf(msg.ErrorUpdateFileUnknownField.Error(), field)
 		}
+		return utils.ErrorUnmarshalReader
+	}
+
+	// Decode stops at the end of the first JSON value. Anything after it is
+	// refused, as json.Unmarshal would: sending the first value and dropping
+	// the rest would apply an update the file did not describe.
+	if _, err := dec.Token(); err != io.EOF {
+		logger.Debug("Unexpected content after the JSON value in <" + path + "> file")
 		return utils.ErrorUnmarshalReader
 	}
 	return nil
