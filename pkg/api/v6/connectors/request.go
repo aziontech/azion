@@ -119,8 +119,6 @@ func ParseUpdate(data []byte, connectorType string) (sdk.PatchedConnectorRequest
 		return sdk.PatchedConnectorRequest{}, fmt.Errorf("unsupported Connector type %q", connectorType)
 	}
 
-	// Checked on what will be sent, not on the file: a field given as null
-	// is left out of the body.
 	body, err := json.Marshal(request)
 	if err != nil {
 		return sdk.PatchedConnectorRequest{}, err
@@ -168,17 +166,17 @@ func decodeVariant[T any](data []byte, connectorType string) (*T, error) {
 }
 
 // droppedField returns the path of the first field of given that sent does
-// not have. A field given as null counts as not given: the SDK leaves most of
-// those out of the body.
+// not have. A null is a field given like any other: the SDK leaves most of
+// them out of the body, and those are reported; the few it sends as null
+// pass.
 func droppedField(given, sent any, path string) (string, bool) {
 	switch given := given.(type) {
+	case nil:
+		return path, sent != nil
 	case map[string]any:
 		sentFields, _ := sent.(map[string]any)
 		for _, name := range slices.Sorted(maps.Keys(given)) {
 			value := given[name]
-			if value == nil {
-				continue
-			}
 			fieldPath := name
 			if path != "" {
 				fieldPath = path + "." + name

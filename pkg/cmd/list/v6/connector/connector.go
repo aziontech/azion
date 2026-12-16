@@ -98,11 +98,17 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 
 		ln := []string{fmt.Sprintf("%d", connector.GetId()), name, connector.GetType()}
 		if opts.Details {
+			// A Connector the API returns without a modification date gets
+			// an empty column, not the zero date.
+			lastModified := ""
+			if t := connector.GetLastModified(); !t.IsZero() {
+				lastModified = t.Format(time.RFC3339)
+			}
 			ln = append(ln,
 				connector.GetVersionId(),
 				connector.GetVersionState(),
 				connector.GetLastEditor(),
-				connector.GetLastModified().Format(time.RFC3339),
+				lastModified,
 			)
 		}
 

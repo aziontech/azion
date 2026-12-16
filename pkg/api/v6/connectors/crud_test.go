@@ -233,6 +233,26 @@ func TestParseCreate(t *testing.T) {
 			fail: `the field "attributes.addresses[1].port" cannot be sent in a "http" Connector request`,
 		},
 		{
+			// A null is a field given: one the request leaves out is refused
+			// like any other field it would not send.
+			name: "null in a field of another type",
+			data: `{"name":"assets","attributes":{"bucket":"assets","region":null}}`,
+			typ:  "storage",
+			fail: `the field "attributes.region" cannot be sent in a "storage" Connector request`,
+		},
+		{
+			name: "null in a field the request cannot send as null",
+			data: `{"name":"assets","attributes":{"bucket":"assets","prefix":null}}`,
+			typ:  "storage",
+			fail: `the field "attributes.prefix" cannot be sent in a "storage" Connector request`,
+		},
+		{
+			name: "null in a field the request sends as null",
+			data: `{"name":"origin","attributes":{"addresses":[{"address":"example.com","modules":null}]}}`,
+			typ:  "http",
+			want: `{"name":"origin","type":"http","attributes":{"addresses":[{"address":"example.com","modules":null}]}}`,
+		},
+		{
 			name: "null instead of an object",
 			data: `null`,
 			typ:  "http",
@@ -344,10 +364,17 @@ func TestParseUpdate(t *testing.T) {
 			fail: ErrNothingToUpdate.Error(),
 		},
 		{
-			name: "a null name is not a field to update",
+			name: "a null name cannot be sent",
 			data: `{"name":null}`,
 			typ:  "storage",
-			fail: ErrNothingToUpdate.Error(),
+			fail: `the field "name" cannot be sent in a "storage" Connector request`,
+		},
+		{
+			// Sending the prefix alone would report the whole file as applied.
+			name: "a null name next to a field that can be sent",
+			data: `{"name":null,"attributes":{"prefix":"v2"}}`,
+			typ:  "storage",
+			fail: `the field "name" cannot be sent in a "storage" Connector request`,
 		},
 	}
 	for _, tt := range tests {

@@ -73,6 +73,12 @@ func TestUpdate(t *testing.T) {
 			err:  fmt.Sprintf(msg.ErrorInvalidType.Error(), "ftp", types),
 		},
 		{
+			// An empty --type is a type given, and an invalid one: no prompt.
+			name: "error empty type in the flag is refused, not asked again",
+			args: []string{"--connector-id", "4312", "--type", "", "--file", "./fixtures/name.json"},
+			err:  fmt.Sprintf(msg.ErrorInvalidType.Error(), "", types),
+		},
+		{
 			name: "error file with nothing to update",
 			args: []string{"--connector-id", "4312", "--file", "./fixtures/only_type.json"},
 			err:  msg.ErrorNoFieldInformed.Error(),

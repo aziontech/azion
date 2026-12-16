@@ -73,7 +73,9 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				}
 				connectorType = fields.Type
 			}
-			if connectorType == "" {
+			// Asked for only when neither names one. An empty --type is a
+			// type given, which the check below refuses.
+			if connectorType == "" && !cmd.Flags().Changed("type") {
 				answer, err := askInput(msg.CreateAskConnectorType)
 				if err != nil {
 					logger.Debug("Error while parsing answer", zap.Error(err))

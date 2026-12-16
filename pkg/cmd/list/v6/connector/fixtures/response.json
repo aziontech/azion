@@ -29,7 +29,6 @@
       "name": "live",
       "type": "live_ingest",
       "last_editor": "ops@example.com",
-      "last_modified": "2026-12-03T12:00:00Z",
       "attributes": { "region": "br-east-1" }
     }
   ]

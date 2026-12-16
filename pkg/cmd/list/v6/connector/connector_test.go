@@ -94,7 +94,10 @@ func TestDetailsRows(t *testing.T) {
 	require.NoError(t, cmd.Execute())
 	assert.Regexp(t, `4312\s+origin\s+http\s+C1\s+draft\s+dev@example\.com\s+2026-12-01T10:00:00Z`, out.String())
 	assert.Regexp(t, `4313\s+\S+\s+storage\s+C7\s+ready\s+ops@example\.com\s+2026-12-02T11:30:00Z`, out.String())
-	assert.Regexp(t, `4314\s+live\s+live_ingest\s+ops@example\.com\s+2026-12-03T12:00:00Z`, out.String())
+	// No version and no modification date: the columns are left empty, not
+	// filled with a zero date.
+	assert.Regexp(t, `4314\s+live\s+live_ingest\s+ops@example\.com\s*\n`, out.String())
+	assert.NotContains(t, out.String(), "0001-01-01")
 }
 
 func TestNameIsTruncatedOnlyInTheTable(t *testing.T) {
