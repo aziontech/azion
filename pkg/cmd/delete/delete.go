@@ -35,6 +35,7 @@ import (
 	v4WafExceptions "github.com/aziontech/azion-cli/pkg/cmd/delete/v4/waf_exceptions"
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/delete/v4/workloads"
 	v6Application "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/application"
+	v6CacheSetting "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/cache_setting"
 	v6Function "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/function"
 	v6RulesEngine "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/rules_engine"
 	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/storage"
@@ -85,6 +86,7 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V3V4(variables.NewCmd),
 	cmdregistry.V4Only(v4Storage.NewCmd),
 	cmdregistry.V6Only(v6Application.NewCmd),
+	cmdregistry.V6Only(v6CacheSetting.NewCmd),
 	cmdregistry.V6Only(v6Function.NewCmd),
 	cmdregistry.V6Only(v6RulesEngine.NewCmd),
 	cmdregistry.V6Only(v6Storage.NewCmd),
@@ -118,6 +120,7 @@ var examples = map[apiversion.Version]string{
 	apiversion.V6: `
 		$ azion delete --help
 		$ azion delete application -h
+		$ azion delete cache-setting -h
 		$ azion delete function -h
 		$ azion delete rules-engine -h
 		$ azion delete profile -h

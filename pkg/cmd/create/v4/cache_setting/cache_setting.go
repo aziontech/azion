@@ -165,13 +165,28 @@ func createRequestFromFlags(cmd *cobra.Command, fields *Fields, request *sdk.Cac
 	}
 
 	if cmd.Flags().Changed("enable-caching-for-options") || cmd.Flags().Changed("enable-caching-for-post") {
+		// Only a flag that was given counts, and only when it is true: the
+		// flags' defaults are not empty, so testing for a value would enable
+		// a method nobody asked for.
 		cacheByMethod := []string{}
-		if fields.enableCachingForOptions != "" {
-			cacheByMethod = append(cacheByMethod, "options")
+		if cmd.Flags().Changed("enable-caching-for-options") {
+			options, err := strconv.ParseBool(fields.enableCachingForOptions)
+			if err != nil {
+				return fmt.Errorf("%w: %q", msg.ErrorCachingForOptionsFlag, fields.enableCachingForOptions)
+			}
+			if options {
+				cacheByMethod = append(cacheByMethod, "options")
+			}
 		}
 
-		if fields.enableCachingForPost != "" {
-			cacheByMethod = append(cacheByMethod, "post")
+		if cmd.Flags().Changed("enable-caching-for-post") {
+			post, err := strconv.ParseBool(fields.enableCachingForPost)
+			if err != nil {
+				return fmt.Errorf("%w: %q", msg.ErrorCachingForPostFlag, fields.enableCachingForPost)
+			}
+			if post {
+				cacheByMethod = append(cacheByMethod, "post")
+			}
 		}
 
 		appAcc.SetCacheVaryByMethod(cacheByMethod)

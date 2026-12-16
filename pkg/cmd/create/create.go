@@ -39,6 +39,7 @@ import (
 	v4WorkloadDeployment "github.com/aziontech/azion-cli/pkg/cmd/create/v4/workload_deployment"
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/create/v4/workloads"
 	v6Applications "github.com/aziontech/azion-cli/pkg/cmd/create/v6/applications"
+	v6CacheSetting "github.com/aziontech/azion-cli/pkg/cmd/create/v6/cache_setting"
 	v6Function "github.com/aziontech/azion-cli/pkg/cmd/create/v6/function"
 	v6RulesEngine "github.com/aziontech/azion-cli/pkg/cmd/create/v6/rules_engine"
 	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/create/v6/storage"
@@ -88,6 +89,7 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V3V4(variables.NewCmd),
 	cmdregistry.V4Only(v4Storage.NewCmd),
 	cmdregistry.V6Only(v6Applications.NewCmd),
+	cmdregistry.V6Only(v6CacheSetting.NewCmd),
 	cmdregistry.V6Only(v6Function.NewCmd),
 	cmdregistry.V6Only(v6RulesEngine.NewCmd),
 	cmdregistry.V6Only(v6Storage.NewCmd),
@@ -126,6 +128,7 @@ var examples = map[apiversion.Version]string{
 	apiversion.V6: `
 		$ azion create --help
 		$ azion create application -h
+		$ azion create cache-setting -h
 		$ azion create function -h
 		$ azion create rules-engine -h
 		$ azion create profile -h
