@@ -158,6 +158,22 @@ func (cmd *DeployCmd) Run(f *cmdutil.Factory) error {
 	msgs = append(msgs, "Running deploy command")
 	ctx := context.Background()
 
+	conf, err := cmd.GetAzionJsonContent(cmd.ProjectConf)
+	if err != nil {
+		logger.Debug("Failed to get Azion JSON content", zap.Error(err))
+		return err
+	}
+
+	// The preset goes to the bundler through a shell: refuse an invalid one
+	// before --sync or any step changes local or remote state. It is only
+	// checked when this run sends it: a first run ignores --skip-build, and a
+	// later run with --skip-build applies the manifest it already has.
+	if UsesPreset(conf.NotFirstRun, cmd.SkipBuild) {
+		if err := vulcanPkg.CheckPreset(conf.Preset); err != nil {
+			return err
+		}
+	}
+
 	if cmd.Sync {
 		syncCmd := sync.NewSyncCmd(f)
 		syncCmd.ProjectConf = cmd.ProjectConf
@@ -166,12 +182,12 @@ func (cmd *DeployCmd) Run(f *cmdutil.Factory) error {
 			logger.Debug("Error while synchronizing local resources with remove resources", zap.Error(err))
 			return err
 		}
-	}
-
-	conf, err := cmd.GetAzionJsonContent(cmd.ProjectConf)
-	if err != nil {
-		logger.Debug("Failed to get Azion JSON content", zap.Error(err))
-		return err
+		// Sync writes the ids it found to azion.json: read it again.
+		conf, err = cmd.GetAzionJsonContent(cmd.ProjectConf)
+		if err != nil {
+			logger.Debug("Failed to get Azion JSON content", zap.Error(err))
+			return err
+		}
 	}
 
 	if IgnoreSkipsOnFirstRun(conf.NotFirstRun, &cmd.SkipBuild, &cmd.SkipFramework) {

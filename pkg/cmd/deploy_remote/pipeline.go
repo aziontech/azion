@@ -236,7 +236,11 @@ func (s *DeployState) generateManifest() error {
 	logger.FInfoFlags(cmd.F.IOStreams.Out, msg.GeneratingManifest, cmd.F.Format, cmd.F.Out)
 	*s.Msgs = append(*s.Msgs, msg.GeneratingManifest)
 
-	params := "build" + vulcanPkg.PresetArg(s.Conf.Preset) + " --only-generate-config"
+	presetArg, err := vulcanPkg.PresetArg(s.Conf.Preset)
+	if err != nil {
+		return err
+	}
+	params := "build" + presetArg + " --only-generate-config"
 	if cmd.AliasEnv {
 		params += " --alias-env"
 	}
@@ -284,6 +288,13 @@ func IgnoreSkipsOnFirstRun(notFirstRun bool, skips ...*bool) bool {
 		}
 	}
 	return ignored
+}
+
+// UsesPreset reports whether a deploy sends the preset to the bundler: a first
+// run always does, because it ignores --skip-build, and a later run does when
+// it builds.
+func UsesPreset(notFirstRun, skipBuild bool) bool {
+	return !notFirstRun || !skipBuild
 }
 
 // info prints line for every user, not only with --debug.

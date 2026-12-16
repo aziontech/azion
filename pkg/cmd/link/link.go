@@ -178,10 +178,7 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 		return nil
 	}
 
-	shouldFetchTemplates, err := shouldFetch(cmd, info)
-	if err != nil {
-		return err
-	}
+	shouldFetchTemplates, cleanConfig := shouldFetch(cmd, info)
 
 	if shouldFetchTemplates {
 		// Checks for global --yes flag and that name flag was not sent
@@ -204,6 +201,11 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 				preset := gjson.Get(string(fileContent), "preset")
 				if preset.Exists() && preset.String() != "" {
 					info.Preset = preset.String()
+					// info.json can come from a cloned repository: refuse an
+					// invalid preset before it is printed to the terminal.
+					if err := vulcanPkg.CheckPreset(info.Preset); err != nil {
+						return err
+					}
 					logger.Debug("Preset loaded from info.json", zap.String("preset", info.Preset))
 					logger.FInfoFlags(cmd.Io.Out, fmt.Sprintf(msg.PresetAutoDetected, info.Preset), cmd.F.Format, cmd.F.Out)
 					msgs = append(msgs, fmt.Sprintf(msg.PresetAutoDetected, info.Preset))
@@ -215,6 +217,22 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 				if err != nil {
 					return err
 				}
+			}
+		}
+
+		// The preset goes to the bundler through a shell: refuse an invalid one
+		// before any file is written.
+		if err = vulcanPkg.CheckPreset(info.Preset); err != nil {
+			return err
+		}
+
+		if cleanConfig {
+			if err = checkOnlyAzionFiles(info.projectPath); err != nil {
+				return err
+			}
+			if err = cmd.CleanDir(info.projectPath); err != nil {
+				logger.Debug("Error while trying to clean azion directory", zap.Error(err))
+				return err
 			}
 		}
 
@@ -253,8 +271,12 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 			msgs = append(msgs, msg.WrittenWorkflow)
 		}
 
+		params, err := configBuildParams(info)
+		if err != nil {
+			return err
+		}
 		vul := vulcanPkg.For(cmd.F)
-		command := vul.Command("", configBuildParams(info), cmd.F)
+		command := vul.Command("", params, cmd.F)
 		logger.Debug("Running the following command", zap.Any("Command", command))
 
 		_, err = cmd.CommandRunner(cmd.F, command, []string{})
@@ -357,14 +379,18 @@ func deps(c *cobra.Command, cmd *LinkCmd, info *LinkInfo, m string, msgs *[]stri
 
 // configBuildParams returns the bundler parameters that generate the config
 // for the linked project. The preset can come from the info.json of a cloned
-// repository, so it is quoted for the shell.
-func configBuildParams(info *LinkInfo) string {
+// repository, so anything but a preset name is refused.
+func configBuildParams(info *LinkInfo) (string, error) {
 	params := "build"
 	if len(info.Preset) > 0 {
-		params += vulcanPkg.PresetArg(info.Preset) + " --only-generate-config"
+		presetArg, err := vulcanPkg.PresetArg(info.Preset)
+		if err != nil {
+			return "", err
+		}
+		params += presetArg + " --only-generate-config"
 	}
 	if info.AliasEnv {
 		params += " --alias-env"
 	}
-	return params
+	return params, nil
 }

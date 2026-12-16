@@ -33,8 +33,12 @@ func (b *BuildCmd) run(fields *contracts.BuildInfo, msgs *[]string) error {
 		conf.Preset = fields.Preset
 	}
 	if conf.Preset != "" {
-		// The preset can come from azion.json, so anything but a plain name is quoted.
-		paramsBuilder.WriteString(vulcanPkg.BuildPresetArg(conf.Preset))
+		// The preset can come from azion.json: anything but a preset name is refused.
+		presetArg, err := vulcanPkg.BuildPresetArg(conf.Preset)
+		if err != nil {
+			return err
+		}
+		paramsBuilder.WriteString(presetArg)
 	} else {
 		paramsBuilder.WriteString(" --preset ")
 	}

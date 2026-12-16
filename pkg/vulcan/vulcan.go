@@ -1,14 +1,15 @@
 package vulcan
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	msg "github.com/aziontech/azion-cli/messages/vulcan"
 	"github.com/aziontech/azion-cli/pkg/apiversion"
@@ -294,14 +295,33 @@ func configFileArg(configFile string, quote func(string) string) string {
 	return fmt.Sprintf(" --config-file %s", quote(configFile))
 }
 
-// PresetArg returns the --preset option for the bundler, or an empty string
-// when no preset was given. The preset can come from azion.json, so it is
-// quoted for the shell that pkg/command runs commands with.
-func PresetArg(preset string) string {
-	if preset == "" {
-		return ""
+// presetName is the allowlist for a preset: a name such as javascript, next
+// or my-preset.2. Nothing in it means anything to sh, PowerShell or cmd.exe.
+var presetName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// CheckPreset fails when preset is not a preset name. The preset can come from
+// azion.json or from the info.json of a cloned repository, and it is sent to
+// the bundler through a shell, so any other value is refused instead of sent.
+// An empty preset is valid: it means no preset was given.
+func CheckPreset(preset string) error {
+	if preset == "" || presetName.MatchString(preset) {
+		return nil
 	}
-	return " --preset " + shellQuote(preset)
+	return fmt.Errorf("%w: %q", msg.ErrInvalidPreset, preset)
+}
+
+// PresetArg returns the --preset option for the bundler, or an empty string
+// when no preset was given. It fails when the preset is not a preset name (see
+// CheckPreset); a valid one is still quoted for the shell that pkg/command
+// runs commands with.
+func PresetArg(preset string) (string, error) {
+	if err := CheckPreset(preset); err != nil {
+		return "", err
+	}
+	if preset == "" {
+		return "", nil
+	}
+	return " --preset " + shellQuote(preset), nil
 }
 
 // barePreset matches the preset names that no shell reads as anything but a
@@ -311,10 +331,10 @@ var barePreset = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
 // BuildPresetArg returns the --preset option for the build command, whose
 // invocation is shown to the user and copied to the structured output. A
 // plain preset name is left as it always was shown, without quotes; any other
-// value is quoted like PresetArg does.
-func BuildPresetArg(preset string) string {
+// value goes through PresetArg, which quotes it or refuses it.
+func BuildPresetArg(preset string) (string, error) {
 	if barePreset.MatchString(preset) {
-		return " --preset " + preset
+		return " --preset " + preset, nil
 	}
 	return PresetArg(preset)
 }
@@ -338,18 +358,69 @@ func ArgsPathArg(configDir string) string {
 
 // ReplacementsArg returns the --replacements option for the bundler's
 // "config replace" command. The values come from azion.json, the manifest and
-// user input, so the JSON is quoted for the shell that runs the command and
-// never interpolated by hand.
+// user input. They are free text (a resource name can have any character), so
+// they are not refused: the JSON is written with inertJSON, which leaves no
+// character a shell acts on, and is then quoted for the shell that runs the
+// command.
 func ReplacementsArg(replacements map[string]string) (string, error) {
 	return replacementsArg(replacements, shellQuote)
 }
 
 func replacementsArg(replacements map[string]string, quote func(string) string) (string, error) {
-	replacementsJSON, err := json.Marshal(replacements)
-	if err != nil {
-		return "", fmt.Errorf("failed to marshal replacements: %w", err)
+	replacementsJSON := inertJSON(replacements)
+	if !inertArg.MatchString(replacementsJSON) {
+		return "", msg.ErrUnsafeReplacements
 	}
-	return " --replacements " + quote(string(replacementsJSON)), nil
+	return " --replacements " + quote(replacementsJSON), nil
+}
+
+// inertArg is the allowlist for the --replacements argument: the JSON syntax,
+// the \uXXXX escapes and the characters inertJSON leaves as they are. None of
+// them starts a command, a substitution or a redirection in sh, PowerShell or
+// cmd.exe, so the argument stays data even where a layer drops the quoting.
+var inertArg = regexp.MustCompile(`^[A-Za-z0-9._/\\{}":,-]*$`)
+
+// inertJSON writes m as a JSON object in which every character of a key or a
+// value outside [A-Za-z0-9._/-] is a \uXXXX escape. A JSON parser reads back
+// the exact strings; a shell sees only letters, digits and JSON punctuation.
+// Keys are sorted, like encoding/json does.
+func inertJSON(m map[string]string) string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	var b strings.Builder
+	b.WriteByte('{')
+	for i, k := range keys {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		writeInertString(&b, k)
+		b.WriteByte(':')
+		writeInertString(&b, m[k])
+	}
+	b.WriteByte('}')
+	return b.String()
+}
+
+func writeInertString(b *strings.Builder, s string) {
+	b.WriteByte('"')
+	// An invalid UTF-8 byte is read as U+FFFD, like encoding/json does.
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9',
+			r == '.', r == '_', r == '/', r == '-':
+			b.WriteRune(r)
+		case r > 0xFFFF:
+			hi, lo := utf16.EncodeRune(r)
+			fmt.Fprintf(b, `\u%04x\u%04x`, hi, lo)
+		default:
+			fmt.Fprintf(b, `\u%04x`, r)
+		}
+	}
+	b.WriteByte('"')
 }
 
 // ConfigReplaceArgsForSH returns the --replacements and --config-file options
