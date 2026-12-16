@@ -47,7 +47,7 @@ func NewCobraCmd(build *BuildCmd) *cobra.Command {
 		Long:          msg.BuildLongDescription,
 		SilenceErrors: true,
 		SilenceUsage:  true,
-		Example:       heredoc.Doc("\n$ azion build\n"),
+		Example:       heredoc.Doc("\n$ azion build\n$ azion build --preset astro\n$ azion list presets   # lists every value available for the --preset flag\n"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			msgs := []string{}
 			return build.run(fields, &msgs)
@@ -55,7 +55,7 @@ func NewCobraCmd(build *BuildCmd) *cobra.Command {
 	}
 
 	buildCmd.Flags().BoolP("help", "h", false, msg.BuildFlagHelp)
-	buildCmd.Flags().StringVar(&fields.Preset, "preset", "", msg.FlagTemplate)
+	buildCmd.Flags().StringVar(&fields.Preset, "preset", "", msg.FlagPreset)
 	buildCmd.Flags().StringVar(&fields.Entry, "entry", "", msg.FlagEntry)
 	buildCmd.Flags().StringVar(&fields.NodePolyfills, "use-node-polyfills", "", msg.FlagPolyfill)
 	buildCmd.Flags().StringVar(&fields.OwnWorker, "use-own-worker", "", msg.FlagWorker)

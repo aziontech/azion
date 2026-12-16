@@ -23,8 +23,10 @@ func (b *BuildCmd) vulcan(vul *vulcanPkg.VulcanPkg, conf *contracts.AzionApplica
 		return err
 	}
 
-	command := vul.Command("", "build%s", b.f)
-	err = b.runCommand(fmt.Sprintf(command, vulcanParams), msgs)
+	// The parameters go in as they are: the command line is never used as a
+	// format, so a % in it (a package URL, a preset) stays a %.
+	command := vul.Command("", "build"+vulcanParams, b.f)
+	err = b.runCommand(command, msgs)
 	if err != nil {
 		return fmt.Errorf(msg.ErrorVulcanExecute.Error(), err.Error())
 	}

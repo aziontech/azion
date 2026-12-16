@@ -33,6 +33,10 @@ const (
 
 // Used only by the v4 command tree.
 const (
+	// LinkPresetsHint and FlagPreset name 'azion list presets', a command the
+	// v3 tree does not offer, so v3 keeps EdgeApplicationsLinkFlagTemplate.
+	LinkPresetsHint    = "\nThe presets in the examples are not the full list: run 'azion list presets' to see every preset --preset accepts"
+	FlagPreset         = "The preset to use (e.g., astro, or html for a static site). Run 'azion list presets' to see every available preset"
 	SkipFrameworkBuild = "Indicates whether to bypass the framework build phase before executing 'azion build'"
 	PresetAutoDetected = "Preset '%s' automatically detected from info.json\n"
 	ASKPREBUILD        = "Do you allow Azion to build your project in order to generate configuration files? (Y/n)"

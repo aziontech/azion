@@ -13,6 +13,7 @@ import (
 	"github.com/aziontech/azion-cli/pkg/httpmock"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	"github.com/aziontech/azion-cli/pkg/testutils"
+	vulcanPkg "github.com/aziontech/azion-cli/pkg/vulcan"
 	"go.uber.org/zap/zapcore"
 )
 
@@ -84,4 +85,32 @@ func TestBuildConfigFile(t *testing.T) {
 			t.Errorf("bundler ran with %q, want it not to run", captured)
 		}
 	})
+}
+
+// The command line is not used as a format: a %s in the bundler override stays
+// inside its quotes, and the preset is not pulled into them.
+func TestBuildDoesNotFormatTheCommandLine(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	t.Setenv("AZIONCLI_BUNDLER_V6", "https://example.com/bundler%sx.tgz")
+	f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+
+	var captured string
+	b := NewBuildCmd(f)
+	b.NewVulcan = vulcanPkg.NewVulcanV6
+	b.GetAzionJsonContent = func(string) (*contracts.AzionApplicationOptions, error) {
+		return &contracts.AzionApplicationOptions{}, nil
+	}
+	b.WriteAzionJsonContent = func(*contracts.AzionApplicationOptions, string) error { return nil }
+	b.CommandRunner = func(*cmdutil.Factory, string, []string) (string, error) { return "", nil }
+	b.CommandRunInteractive = func(_ *cmdutil.Factory, comm string) error {
+		captured = comm
+		return nil
+	}
+
+	if err := b.run(&contracts.BuildInfo{Preset: "javascript"}, &[]string{}); err != nil {
+		t.Fatalf("run() error = %v", err)
+	}
+	if want := "npx --yes  'https://example.com/bundler%sx.tgz' build --preset javascript --config-version 6"; captured != want {
+		t.Errorf("command = %q, want %q", captured, want)
+	}
 }
