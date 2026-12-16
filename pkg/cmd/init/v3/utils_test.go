@@ -8,6 +8,7 @@ import (
 
 	"github.com/AlecAivazis/survey/v2"
 	msg "github.com/aziontech/azion-cli/messages/init"
+	msgVulcan "github.com/aziontech/azion-cli/messages/vulcan"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/logger"
 	vulcanPkg "github.com/aziontech/azion-cli/pkg/vulcan"
@@ -474,33 +475,56 @@ func Test_initCmd_getVulcanInfo(t *testing.T) {
 	}
 }
 
-func Test_initCmd_selectVulcanTemplates_quotesThePreset(t *testing.T) {
+func Test_initCmd_selectVulcanTemplates_preset(t *testing.T) {
 	logger.New(zapcore.DebugLevel)
 
-	var params string
-	cmd := &initCmd{
-		preset:    "x'$(id)'x; id #",
-		unmarshal: json.Unmarshal,
-		fileReader: func(string) ([]byte, error) {
-			return []byte(infoJsonData), nil
-		},
-		commandRunnerOutput: func(*cmdutil.Factory, string, []string) (string, error) {
-			return "3.2.1", nil
-		},
-		commandRunInteractive: func(*cmdutil.Factory, string) error { return nil },
-	}
-	vul := &vulcanPkg.VulcanPkg{
-		CheckVulcanMajor: func(string, *cmdutil.Factory, *vulcanPkg.VulcanPkg) error { return nil },
-		Command: func(_, p string, _ *cmdutil.Factory) string {
-			params = p
-			return p
-		},
+	run := func(preset string) (string, bool, error) {
+		var params string
+		var ran bool
+		cmd := &initCmd{
+			preset:    preset,
+			unmarshal: json.Unmarshal,
+			fileReader: func(string) ([]byte, error) {
+				return []byte(infoJsonData), nil
+			},
+			commandRunnerOutput: func(*cmdutil.Factory, string, []string) (string, error) {
+				return "3.2.1", nil
+			},
+			commandRunInteractive: func(*cmdutil.Factory, string) error {
+				ran = true
+				return nil
+			},
+		}
+		vul := &vulcanPkg.VulcanPkg{
+			CheckVulcanMajor: func(string, *cmdutil.Factory, *vulcanPkg.VulcanPkg) error { return nil },
+			Command: func(_, p string, _ *cmdutil.Factory) string {
+				params = p
+				return p
+			},
+		}
+		err := cmd.selectVulcanTemplates(vul)
+		return params, ran, err
 	}
 
-	if err := cmd.selectVulcanTemplates(vul); err != nil {
-		t.Fatalf("selectVulcanTemplates() error = %v", err)
-	}
-	if want := "store init --config '{\n\t\"scope\": \"global\",\n\t\"preset\": \"x'\\''$(id)'\\''x; id #\"\n  }'"; params != want {
-		t.Errorf("bundler params = %s, want %s", params, want)
-	}
+	t.Run("a preset name is quoted and sent", func(t *testing.T) {
+		params, ran, err := run("astro")
+		if err != nil {
+			t.Fatalf("selectVulcanTemplates() error = %v", err)
+		}
+		if want := "store init --config '{\n\t\"scope\": \"global\",\n\t\"preset\": \"astro\"\n  }'"; params != want || !ran {
+			t.Errorf("bundler params = %s (ran: %v), want %s", params, ran, want)
+		}
+	})
+
+	t.Run("anything else is refused before a command runs", func(t *testing.T) {
+		for _, preset := range []string{"x'$(id)'x; id #", "astro; id", "$(id)", "a b"} {
+			_, ran, err := run(preset)
+			if !errors.Is(err, msgVulcan.ErrInvalidPreset) {
+				t.Errorf("selectVulcanTemplates() with preset %q error = %v, want ErrInvalidPreset", preset, err)
+			}
+			if ran {
+				t.Errorf("a command was run with the invalid preset %q", preset)
+			}
+		}
+	})
 }

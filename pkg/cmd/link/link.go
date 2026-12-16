@@ -219,6 +219,12 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 			}
 		}
 
+		// The preset goes to the bundler through a shell: refuse an invalid one
+		// before any file is written.
+		if err = vulcanPkg.CheckPreset(info.Preset); err != nil {
+			return err
+		}
+
 		if err = cmd.createTemplateAzion(info); err != nil {
 			return err
 		}
@@ -254,8 +260,12 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 			msgs = append(msgs, msg.WrittenWorkflow)
 		}
 
+		params, err := configBuildParams(info)
+		if err != nil {
+			return err
+		}
 		vul := vulcanPkg.For(cmd.F)
-		command := vul.Command("", configBuildParams(info), cmd.F)
+		command := vul.Command("", params, cmd.F)
 		logger.Debug("Running the following command", zap.Any("Command", command))
 
 		_, err = cmd.CommandRunner(cmd.F, command, []string{})
@@ -358,14 +368,18 @@ func deps(c *cobra.Command, cmd *LinkCmd, info *LinkInfo, m string, msgs *[]stri
 
 // configBuildParams returns the bundler parameters that generate the config
 // for the linked project. The preset can come from the info.json of a cloned
-// repository, so it is quoted for the shell.
-func configBuildParams(info *LinkInfo) string {
+// repository, so anything but a preset name is refused.
+func configBuildParams(info *LinkInfo) (string, error) {
 	params := "build"
 	if len(info.Preset) > 0 {
-		params += vulcanPkg.PresetArg(info.Preset) + " --only-generate-config"
+		presetArg, err := vulcanPkg.PresetArg(info.Preset)
+		if err != nil {
+			return "", err
+		}
+		params += presetArg + " --only-generate-config"
 	}
 	if info.AliasEnv {
 		params += " --alias-env"
 	}
-	return params
+	return params, nil
 }

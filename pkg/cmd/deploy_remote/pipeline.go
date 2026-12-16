@@ -236,7 +236,11 @@ func (s *DeployState) generateManifest() error {
 	logger.FInfoFlags(cmd.F.IOStreams.Out, msg.GeneratingManifest, cmd.F.Format, cmd.F.Out)
 	*s.Msgs = append(*s.Msgs, msg.GeneratingManifest)
 
-	params := "build" + vulcanPkg.PresetArg(s.Conf.Preset) + " --only-generate-config"
+	presetArg, err := vulcanPkg.PresetArg(s.Conf.Preset)
+	if err != nil {
+		return err
+	}
+	params := "build" + presetArg + " --only-generate-config"
 	if cmd.AliasEnv {
 		params += " --alias-env"
 	}

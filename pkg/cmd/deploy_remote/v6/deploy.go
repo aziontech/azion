@@ -18,6 +18,7 @@ import (
 	"github.com/aziontech/azion-cli/pkg/output"
 	"github.com/aziontech/azion-cli/pkg/pipeline"
 	"github.com/aziontech/azion-cli/pkg/poll"
+	vulcanPkg "github.com/aziontech/azion-cli/pkg/vulcan"
 	"github.com/aziontech/azion-cli/utils"
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
 	"go.uber.org/zap"
@@ -82,6 +83,11 @@ func (r *Runner) Run(parent context.Context) error {
 
 	conf, err := r.ReadConf(r.Opts.ConfigDir)
 	if err != nil {
+		return err
+	}
+	// The preset goes to the bundler through a shell: refuse an invalid one
+	// before any step changes local or remote state.
+	if err := vulcanPkg.CheckPreset(conf.Preset); err != nil {
 		return err
 	}
 	if conf.Name == "" {

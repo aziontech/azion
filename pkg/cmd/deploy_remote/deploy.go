@@ -174,6 +174,12 @@ func (cmd *DeployCmd) Run(f *cmdutil.Factory) error {
 		return err
 	}
 
+	// The preset goes to the bundler through a shell: refuse an invalid one
+	// before any step changes local or remote state.
+	if err := vulcanPkg.CheckPreset(conf.Preset); err != nil {
+		return err
+	}
+
 	if IgnoreSkipsOnFirstRun(conf.NotFirstRun, &cmd.SkipBuild, &cmd.SkipFramework) {
 		logger.FInfoFlags(cmd.F.IOStreams.Out, msg.FirstRunIgnoresSkips, f.Format, f.Out)
 		msgs = append(msgs, msg.FirstRunIgnoresSkips)

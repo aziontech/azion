@@ -1,11 +1,13 @@
 package deploy
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	msgVulcan "github.com/aziontech/azion-cli/messages/vulcan"
 	"github.com/aziontech/azion-cli/pkg/cmd/build"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
 	"github.com/aziontech/azion-cli/pkg/contracts"
@@ -90,7 +92,7 @@ func TestLocalDeployForwardsConfigFile(t *testing.T) {
 		}
 	})
 
-	t.Run("build step: a prefix with shell syntax stays inside the quotes", func(t *testing.T) {
+	t.Run("build step: a prefix with shell syntax is sent as inert JSON", func(t *testing.T) {
 		var commands []string
 		s := newState(&commands)
 		s.OldPrefix = "x'$(id > /tmp/azion_poc)'x"
@@ -98,7 +100,7 @@ func TestLocalDeployForwardsConfigFile(t *testing.T) {
 			t.Fatalf("build() error = %v", err)
 		}
 		assertAll(t, commands, 2)
-		want := `--replacements '{"x'\''$(id \u003e /tmp/azion_poc)'\''x":"new"}'`
+		want := `--replacements '{"x\u0027\u0024\u0028id\u0020\u003e\u0020/tmp/azion_poc\u0029\u0027x":"new"}'`
 		if !strings.Contains(commands[0], want) {
 			t.Errorf("command %q does not carry %s", commands[0], want)
 		}
@@ -135,7 +137,7 @@ func TestGenerateManifestCommand(t *testing.T) {
 	}
 }
 
-func TestGenerateManifestQuotesThePreset(t *testing.T) {
+func TestGenerateManifestRefusesAnInvalidPreset(t *testing.T) {
 	logger.New(zapcore.DebugLevel)
 	var commands []string
 	f, _, _ := testutils.NewFactory(&httpmock.Registry{})
@@ -146,11 +148,10 @@ func TestGenerateManifestQuotesThePreset(t *testing.T) {
 	}
 	s := &DeployState{Cmd: cmd, F: f, Msgs: &[]string{}, Conf: &contracts.AzionApplicationOptions{Preset: "x'$(id)'x"}}
 
-	if err := s.generateManifest(); err != nil {
-		t.Fatalf("generateManifest() error = %v", err)
+	if err := s.generateManifest(); !errors.Is(err, msgVulcan.ErrInvalidPreset) {
+		t.Fatalf("generateManifest() error = %v, want ErrInvalidPreset", err)
 	}
-	want := `build --preset 'x'\''$(id)'\''x' --only-generate-config`
-	if len(commands) != 1 || !strings.Contains(commands[0], want) {
-		t.Fatalf("commands = %q, want one carrying %s", commands, want)
+	if len(commands) != 0 {
+		t.Fatalf("a command was run with the invalid preset: %q", commands)
 	}
 }
