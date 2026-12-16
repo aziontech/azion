@@ -1,0 +1,7 @@
+{
+  "name": "origin",
+  "type": "http",
+  "attributes": {
+    "addresses": [{ "address": "example.com", "https_port": 8443 }]
+  }
+}
