@@ -38,6 +38,7 @@ import (
 	v6CacheSetting "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/cache_setting"
 	v6Connector "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/connector"
 	v6Function "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/function"
+	v6RulesEngine "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/rules_engine"
 	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/storage"
 	v6Workload "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/workload"
 	variables "github.com/aziontech/azion-cli/pkg/cmd/delete/variables"
@@ -89,6 +90,7 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V6Only(v6CacheSetting.NewCmd),
 	cmdregistry.V6Only(v6Connector.NewCmd),
 	cmdregistry.V6Only(v6Function.NewCmd),
+	cmdregistry.V6Only(v6RulesEngine.NewCmd),
 	cmdregistry.V6Only(v6Storage.NewCmd),
 	cmdregistry.V6Only(v6Workload.NewCmd),
 	cmdregistry.V4Only(v4Connector.NewCmd),
@@ -123,6 +125,7 @@ var examples = map[apiversion.Version]string{
 		$ azion delete cache-setting -h
 		$ azion delete connector -h
 		$ azion delete function -h
+		$ azion delete rules-engine -h
 		$ azion delete profile -h
 		$ azion delete storage bucket -h
 		$ azion delete storage object -h
