@@ -1,0 +1,30 @@
+{
+  "count": 2,
+  "total_pages": 1,
+  "page": 1,
+  "page_size": 50,
+  "results": [
+    {
+      "id": 1337,
+      "name": "SUUPA_DEPLOYMENT",
+      "description": "Main site",
+      "binding_policy": "FLEXIBLE",
+      "deployment_policy": "single_version",
+      "version_id": "D7A2B9C1",
+      "version_state": "ready",
+      "last_editor": "someone@azion.com",
+      "last_modified": "2026-11-23T15:00:39Z"
+    },
+    {
+      "id": 1338,
+      "name": "preview-deployment",
+      "description": null,
+      "binding_policy": "STRICT",
+      "deployment_policy": "versioned_urls",
+      "version_id": "A1B2C3D4",
+      "version_state": "draft",
+      "last_editor": null,
+      "last_modified": null
+    }
+  ]
+}
