@@ -59,6 +59,28 @@ func TestCheckOnlyAzionFiles(t *testing.T) {
 		}
 	})
 
+	// Cleaning a symbolic link removes the link, not what it points to, so
+	// its target is neither read nor named.
+	t.Run("a symbolic link to a directory outside the project", func(t *testing.T) {
+		project, outside := t.TempDir(), t.TempDir()
+		write(t, outside, "private-name.json")
+		link := filepath.Join(project, "azion")
+		if err := os.Symlink(outside, link); err != nil {
+			t.Skipf("symbolic links are not available: %v", err)
+		}
+		if err := checkOnlyAzionFiles(link); err != nil {
+			t.Fatalf("checkOnlyAzionFiles() error = %v, want none: the target is not to be read", err)
+		}
+
+		// What the caller does next: the link goes, the target stays.
+		if err := os.RemoveAll(link); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(outside, "private-name.json")); err != nil {
+			t.Errorf("the file outside the project was removed: %v", err)
+		}
+	})
+
 	t.Run("only files the CLI writes", func(t *testing.T) {
 		dir := t.TempDir()
 		write(t, dir, "azion.json", "args.json", "files.json")

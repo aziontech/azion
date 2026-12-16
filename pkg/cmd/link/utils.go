@@ -45,7 +45,22 @@ func shouldFetch(cmd *LinkCmd, info *LinkInfo) (shouldFetchTemplates, cleanConfi
 // writes to the configuration directory. The directory is removed with all it
 // holds before it is written again, and --config-dir can point to one that
 // also keeps files of the project.
+//
+// A dir that is a symbolic link is not read: cleaning it removes the link and
+// leaves its target as it is, so there is nothing to protect, and reading it
+// would put the name of a file from outside the project in the error.
 func checkOnlyAzionFiles(dir string) error {
+	info, err := os.Lstat(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil
+	}
+
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
