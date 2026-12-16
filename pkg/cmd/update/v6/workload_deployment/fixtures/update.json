@@ -1,0 +1,8 @@
+{
+  "id": 5678,
+  "name": "renamed",
+  "strategy": {
+    "type": "default",
+    "attributes": { "application": 57 }
+  }
+}

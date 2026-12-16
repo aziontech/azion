@@ -1,0 +1,8 @@
+{
+  "name": "SUUPA_DEPLOYMENT",
+  "current": true,
+  "strategy": {
+    "type": "default",
+    "attributes": { "application": 56, "firewall": 78 }
+  }
+}
