@@ -155,3 +155,70 @@ func TestGenerateManifestRefusesAnInvalidPreset(t *testing.T) {
 		t.Fatalf("a command was run with the invalid preset: %q", commands)
 	}
 }
+
+func TestUsesPreset(t *testing.T) {
+	tests := []struct {
+		name                   string
+		notFirstRun, skipBuild bool
+		want                   bool
+	}{
+		{name: "first run", want: true},
+		{name: "first run ignores --skip-build", skipBuild: true, want: true},
+		{name: "later run that builds", notFirstRun: true, want: true},
+		{name: "later run with --skip-build", notFirstRun: true, skipBuild: true, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := UsesPreset(tt.notFirstRun, tt.skipBuild); got != tt.want {
+				t.Errorf("UsesPreset(%v, %v) = %v, want %v", tt.notFirstRun, tt.skipBuild, got, tt.want)
+			}
+		})
+	}
+}
+
+// Run refuses an invalid preset right after it reads azion.json, unless this
+// run does not send the preset to the bundler.
+func TestRunChecksThePresetItUses(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	run := func(notFirstRun, skipBuild bool) (int, error) {
+		f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+		cmd := NewDeployCmd(f)
+		cmd.SkipBuild = skipBuild
+		reads := 0
+		cmd.GetAzionJsonContent = func(string) (*contracts.AzionApplicationOptions, error) {
+			reads++
+			return &contracts.AzionApplicationOptions{Name: "app", Preset: "x'$(id)'x", NotFirstRun: notFirstRun}, nil
+		}
+		cmd.WriteAzionJsonContent = func(*contracts.AzionApplicationOptions, string) error {
+			t.Error("azion.json was written although the preset was refused")
+			return nil
+		}
+		commands := 0
+		cmd.commandRunInteractive = func(*cmdutil.Factory, string) error {
+			commands++
+			return nil
+		}
+		err := cmd.Run(f)
+		return commands, err
+	}
+
+	for _, tt := range []struct {
+		name                   string
+		notFirstRun, skipBuild bool
+	}{
+		{name: "first run"},
+		{name: "first run with --skip-build", skipBuild: true},
+		{name: "later run that builds", notFirstRun: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			commands, err := run(tt.notFirstRun, tt.skipBuild)
+			if !errors.Is(err, msgVulcan.ErrInvalidPreset) {
+				t.Errorf("Run() error = %v, want ErrInvalidPreset", err)
+			}
+			if commands != 0 {
+				t.Errorf("%d command(s) ran with the invalid preset", commands)
+			}
+		})
+	}
+}

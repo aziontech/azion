@@ -179,10 +179,7 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 		return nil
 	}
 
-	shouldFetchTemplates, err := shouldFetch(cmd, info)
-	if err != nil {
-		return err
-	}
+	shouldFetchTemplates, cleanConfig := shouldFetch(cmd, info)
 
 	if shouldFetchTemplates {
 		// Checks for global --yes flag and that name flag was not sent
@@ -223,6 +220,13 @@ func (cmd *LinkCmd) run(c *cobra.Command, info *LinkInfo) error {
 		// before any file is written.
 		if err = vulcanPkg.CheckPreset(info.Preset); err != nil {
 			return err
+		}
+
+		if cleanConfig {
+			if err = cmd.CleanDir(info.projectPath); err != nil {
+				logger.Debug("Error while trying to clean azion directory", zap.Error(err))
+				return err
+			}
 		}
 
 		if err = cmd.createTemplateAzion(info); err != nil {

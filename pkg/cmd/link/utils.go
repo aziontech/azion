@@ -25,26 +25,18 @@ func shouldDevDeploy(info *LinkInfo, msg string, defaultYes bool) bool {
 	return helpers.Confirm(info.GlobalFlagAll, msg, defaultYes)
 }
 
-func shouldFetch(cmd *LinkCmd, info *LinkInfo) (bool, error) {
-	var err error
-	var shouldFetchTemplates bool
-	if empty, _ := cmd.IsDirEmpty(info.projectPath); !empty {
-		if info.GlobalFlagAll || info.Auto {
-			shouldFetchTemplates = true
-		} else {
-			return helpers.Confirm(info.GlobalFlagAll, "This project was already configured. Do you want to override the previous configuration? (y/N)", false), nil
-		}
-
-		if shouldFetchTemplates {
-			err = cmd.CleanDir(info.projectPath)
-			if err != nil {
-				logger.Debug("Error while trying to clean azion directory", zap.Error(err))
-				return false, err
-			}
-		}
-		return shouldFetchTemplates, nil
+// shouldFetch reports whether the project is to be configured and whether the
+// existing configuration directory is to be cleaned first. It removes nothing:
+// the caller cleans the directory once the new configuration is known to be
+// valid, so a refused value does not leave the project without either.
+func shouldFetch(cmd *LinkCmd, info *LinkInfo) (shouldFetchTemplates, cleanConfig bool) {
+	if empty, _ := cmd.IsDirEmpty(info.projectPath); empty {
+		return true, false
 	}
-	return true, nil
+	if info.GlobalFlagAll || info.Auto {
+		return true, true
+	}
+	return helpers.Confirm(info.GlobalFlagAll, "This project was already configured. Do you want to override the previous configuration? (y/N)", false), false
 }
 
 func askForInput(msg string, defaultIn string) (string, error) {

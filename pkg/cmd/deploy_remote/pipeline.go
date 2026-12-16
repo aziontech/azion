@@ -290,6 +290,13 @@ func IgnoreSkipsOnFirstRun(notFirstRun bool, skips ...*bool) bool {
 	return ignored
 }
 
+// UsesPreset reports whether a deploy sends the preset to the bundler: a first
+// run always does, because it ignores --skip-build, and a later run does when
+// it builds.
+func UsesPreset(notFirstRun, skipBuild bool) bool {
+	return !notFirstRun || !skipBuild
+}
+
 // info prints line for every user, not only with --debug.
 func (s *DeployState) info(line string) {
 	if f := s.Cmd.F; f != nil && f.IOStreams != nil {
