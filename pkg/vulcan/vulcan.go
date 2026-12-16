@@ -96,6 +96,8 @@ func NewVulcan() *VulcanPkg {
 //
 // Setting AZIONCLI_BUNDLER_V6 to a package spec (for example a pkg.pr.new
 // build) runs that instead, to try a bundler change before it is published.
+// The value is not a constant, so it is quoted: the shell reads it as the one
+// package argument of npx, whatever it contains.
 func NewVulcanV6() *VulcanPkg {
 	override := os.Getenv("AZIONCLI_BUNDLER_V6")
 	if override == "" {
@@ -103,9 +105,9 @@ func NewVulcanV6() *VulcanPkg {
 	}
 	return &VulcanPkg{
 		Command: func(flags, params string, f *cmdutil.Factory) string {
-			cmd := fmt.Sprintf("npx --yes %s %s %s", flags, override, withConfigVersion(params, ConfigVersionV6))
+			cmd := fmt.Sprintf("npx --yes %s %s %s", flags, shellQuote(override), withConfigVersion(params, ConfigVersionV6))
 			if f.Logger.Debug {
-				cmd = "DEBUG=true " + cmd
+				cmd = debugPrefix() + cmd
 			}
 			return cmd
 		},
@@ -157,18 +159,33 @@ func withConfigVersion(params string, configVersion int) string {
 	return fmt.Sprintf("%s --config-version %d", params, configVersion)
 }
 
+// debugPrefix sets DEBUG=true for the bundler, in the syntax of the shell that
+// pkg/command runs commands with: sh -c, or powershell -Command on Windows.
+func debugPrefix() string {
+	return debugPrefixFor(runtime.GOOS)
+}
+
+// debugPrefixFor is debugPrefix for the shell of the given GOOS. PowerShell
+// has no VAR=value prefix: it would run "DEBUG=true" as a command and fail.
+func debugPrefixFor(goos string) string {
+	if goos == "windows" {
+		return "$env:DEBUG = 'true'; "
+	}
+	return "DEBUG=true "
+}
+
 func command(flags, params string, f *cmdutil.Factory) string {
 	if releaseChannel == "stage" {
 		stageCmd := "npx --yes %s " + StagePkgURL + " %s"
 		if f.Logger.Debug {
-			stageCmd = "DEBUG=true " + stageCmd
+			stageCmd = debugPrefix() + stageCmd
 		}
 		return fmt.Sprintf(stageCmd, flags, params)
 	}
 
 	selectedVersion := versionVulcan
 	if f.Logger.Debug {
-		installDebug := "DEBUG=true " + installBundler
+		installDebug := debugPrefix() + installBundler
 		return fmt.Sprintf(installDebug, flags, selectedVersion, params)
 	}
 	return fmt.Sprintf(installBundler, flags, selectedVersion, params)
@@ -179,7 +196,7 @@ func commandV3(flags, params string, f *cmdutil.Factory) string {
 	if releaseChannel == "stage" {
 		stageCmd := "npx --yes %s " + StagePkgURL + " %s"
 		if f.Logger.Debug {
-			stageCmd = "DEBUG=true " + stageCmd
+			stageCmd = debugPrefix() + stageCmd
 		}
 		return fmt.Sprintf(stageCmd, flags, params)
 	}
@@ -187,7 +204,7 @@ func commandV3(flags, params string, f *cmdutil.Factory) string {
 	// V3 uses edge-functions package
 	selectedVersion := versionVulcan
 	if f.Logger.Debug {
-		installDebug := "DEBUG=true " + installVulcanV3
+		installDebug := debugPrefix() + installVulcanV3
 		return fmt.Sprintf(installDebug, flags, selectedVersion, params)
 	}
 	return fmt.Sprintf(installVulcanV3, flags, selectedVersion, params)

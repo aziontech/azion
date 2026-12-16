@@ -269,8 +269,31 @@ func TestBundlerV6Override(t *testing.T) {
 
 	got := NewVulcanV6().Command("", "build --preset react", f)
 
-	if want := "npx --yes  https://pkg.pr.new/@aziontech/bundler@700 build --preset react --config-version 6"; got != want {
+	if want := "npx --yes  'https://pkg.pr.new/@aziontech/bundler@700' build --preset react --config-version 6"; got != want {
 		t.Errorf("Command() = %v, want %v", got, want)
+	}
+}
+
+// The override is quoted, so shell syntax in it stays inside the package
+// argument and runs nothing.
+func TestBundlerV6OverrideIsQuoted(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	t.Setenv("AZIONCLI_BUNDLER_V6", "pkg; id #")
+	f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+
+	got := NewVulcanV6().Command("", "presets ls", f)
+
+	if want := "npx --yes  'pkg; id #' presets ls --config-version 6"; got != want {
+		t.Errorf("Command() = %v, want %v", got, want)
+	}
+}
+
+func TestDebugPrefixFor(t *testing.T) {
+	if got, want := debugPrefixFor("linux"), "DEBUG=true "; got != want {
+		t.Errorf("debugPrefixFor(linux) = %q, want %q", got, want)
+	}
+	if got, want := debugPrefixFor("windows"), "$env:DEBUG = 'true'; "; got != want {
+		t.Errorf("debugPrefixFor(windows) = %q, want %q", got, want)
 	}
 }
 
