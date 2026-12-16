@@ -38,10 +38,10 @@ import (
 	v4WorkloadDeployment "github.com/aziontech/azion-cli/pkg/cmd/list/v4/workload_deployment"
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/list/v4/workloads"
 	v6Applications "github.com/aziontech/azion-cli/pkg/cmd/list/v6/applications"
+	v6Deployment "github.com/aziontech/azion-cli/pkg/cmd/list/v6/deployment"
 	v6Function "github.com/aziontech/azion-cli/pkg/cmd/list/v6/function"
 	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/list/v6/storage"
 	v6Workload "github.com/aziontech/azion-cli/pkg/cmd/list/v6/workload"
-	v6WorkloadDeployment "github.com/aziontech/azion-cli/pkg/cmd/list/v6/workload_deployment"
 	variables "github.com/aziontech/azion-cli/pkg/cmd/list/variables"
 	"github.com/aziontech/azion-cli/pkg/cmdregistry"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
@@ -91,8 +91,8 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V6Only(v6Applications.NewCmd),
 	cmdregistry.V6Only(v6Function.NewCmd),
 	cmdregistry.V6Only(v6Storage.NewCmd),
+	cmdregistry.V6Only(v6Deployment.NewCmd),
 	cmdregistry.V6Only(v6Workload.NewCmd),
-	cmdregistry.V6Only(v6WorkloadDeployment.NewCmd),
 	cmdregistry.V4Only(v4Connector.NewCmd),
 	cmdregistry.V4Only(v4CustomPages.NewCmd),
 	cmdregistry.V4Only(v4DataStream.NewCmd),
@@ -127,8 +127,8 @@ var examples = map[apiversion.Version]string{
 		$ azion list presets
 		$ azion list storage bucket -h
 		$ azion list storage object -h
+		$ azion list deployment -h
 		$ azion list workload -h
-		$ azion list workload-deployment -h
 		`,
 	apiversion.V4: `
 		$ azion list --help

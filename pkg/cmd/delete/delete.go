@@ -35,10 +35,10 @@ import (
 	v4WafExceptions "github.com/aziontech/azion-cli/pkg/cmd/delete/v4/waf_exceptions"
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/delete/v4/workloads"
 	v6Application "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/application"
+	v6Deployment "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/deployment"
 	v6Function "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/function"
 	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/storage"
 	v6Workload "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/workload"
-	v6WorkloadDeployment "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/workload_deployment"
 	variables "github.com/aziontech/azion-cli/pkg/cmd/delete/variables"
 	"github.com/aziontech/azion-cli/pkg/cmdregistry"
 	"github.com/aziontech/azion-cli/pkg/cmdutil"
@@ -87,8 +87,8 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V6Only(v6Application.NewCmd),
 	cmdregistry.V6Only(v6Function.NewCmd),
 	cmdregistry.V6Only(v6Storage.NewCmd),
+	cmdregistry.V6Only(v6Deployment.NewCmd),
 	cmdregistry.V6Only(v6Workload.NewCmd),
-	cmdregistry.V6Only(v6WorkloadDeployment.NewCmd),
 	cmdregistry.V4Only(v4Connector.NewCmd),
 	cmdregistry.V4Only(v4CustomPages.NewCmd),
 	cmdregistry.V4Only(v4DataStream.NewCmd),
@@ -122,8 +122,8 @@ var examples = map[apiversion.Version]string{
 		$ azion delete profile -h
 		$ azion delete storage bucket -h
 		$ azion delete storage object -h
+		$ azion delete deployment -h
 		$ azion delete workload -h
-		$ azion delete workload-deployment -h
         `,
 	apiversion.V4: `
 		$ azion delete --help

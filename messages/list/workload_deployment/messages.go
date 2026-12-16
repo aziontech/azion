@@ -1,6 +1,6 @@
 package workloaddeployments
 
-// Used by the v4 and v6 command trees.
+// Used only by the v4 command tree.
 var (
 	Usage            = "workload-deployment"
 	ShortDescription = "Displays your Workload Deployments"
