@@ -39,6 +39,7 @@ import (
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/describe/v4/workloads"
 	v6Applications "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/applications"
 	v6Function "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/function"
+	v6RulesEngine "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/rules_engine"
 	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/storage"
 	v6Workload "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/workload"
 	variables "github.com/aziontech/azion-cli/pkg/cmd/describe/variables"
@@ -89,6 +90,7 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V4Only(v4Storage.NewCmd),
 	cmdregistry.V6Only(v6Applications.NewCmd),
 	cmdregistry.V6Only(v6Function.NewCmd),
+	cmdregistry.V6Only(v6RulesEngine.NewCmd),
 	cmdregistry.V6Only(v6Storage.NewCmd),
 	cmdregistry.V6Only(v6Workload.NewCmd),
 	cmdregistry.V3V4(personalToken.NewCmd),
@@ -122,6 +124,7 @@ var examples = map[apiversion.Version]string{
 		$ azion describe --help
 		$ azion describe application -h
 		$ azion describe function -h
+		$ azion describe rules-engine -h
 		$ azion describe storage bucket -h
 		$ azion describe storage object -h
 		$ azion describe workload -h

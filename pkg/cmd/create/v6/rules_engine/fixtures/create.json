@@ -1,0 +1,20 @@
+{
+  "name": "redirect old blog",
+  "description": "Sends the old blog to the new one",
+  "criteria": [
+    [
+      {
+        "conditional": "if",
+        "variable": "${uri}",
+        "operator": "starts_with",
+        "argument": "/blog"
+      }
+    ]
+  ],
+  "behaviors": [
+    {
+      "type": "redirect_to_301",
+      "attributes": { "value": "https://blog.example.com" }
+    }
+  ]
+}
