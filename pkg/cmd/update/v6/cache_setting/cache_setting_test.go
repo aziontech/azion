@@ -59,11 +59,13 @@ func TestUpdate(t *testing.T) {
 				"--browser-cache-behavior", "override", "--browser-cache-max-age", "3600",
 				"--cache-by-query-string", "allowlist", "--query-string-fields", "lang,page", "--enable-caching-string-sort", "true",
 				"--cache-by-cookies", "denylist", "--cookie-names", "session",
+				"--tiered-caching-enabled", "true",
 			}, ids...),
 			payload: map[string]interface{}{
 				"name":          "renamed",
 				"browser_cache": map[string]interface{}{"behavior": "override", "max_age": float64(3600)},
 				"modules": map[string]interface{}{
+					"cache": map[string]interface{}{"tiered_cache": map[string]interface{}{"enabled": true}},
 					"application_accelerator": map[string]interface{}{
 						"cache_vary_by_querystring": map[string]interface{}{
 							"behavior": "allowlist", "fields": []interface{}{"lang", "page"}, "sort_enabled": true,
@@ -88,6 +90,31 @@ func TestUpdate(t *testing.T) {
 				},
 			},
 			output: success,
+		},
+		{
+			name: "tiered cache alone, disabled",
+			args: append([]string{"--tiered-caching-enabled", "false"}, ids...),
+			payload: map[string]interface{}{
+				"modules": map[string]interface{}{
+					"cache": map[string]interface{}{"tiered_cache": map[string]interface{}{"enabled": false}},
+				},
+			},
+			output: success,
+		},
+		{
+			name: "tiered cache from a file is sent",
+			args: append([]string{"--file", "./fixtures/tiered_cache.json"}, ids...),
+			payload: map[string]interface{}{
+				"modules": map[string]interface{}{
+					"cache": map[string]interface{}{"tiered_cache": map[string]interface{}{"enabled": true, "topology": "nearest-region"}},
+				},
+			},
+			output: success,
+		},
+		{
+			name: "error invalid tiered cache boolean",
+			args: append([]string{"--tiered-caching-enabled", "yes please"}, ids...),
+			err:  fmt.Errorf("%w: %q", msg.ErrorTieredCachingFlag, "yes please"),
 		},
 		{
 			name:    "enabling POST keeps OPTIONS",
@@ -160,6 +187,21 @@ func TestUpdate(t *testing.T) {
 			name: "error file with no setting",
 			args: append([]string{"--file", "./fixtures/empty.json"}, ids...),
 			err:  msg.ErrorNoFieldInformed,
+		},
+		{
+			name: "error --file with a setting flag is refused, not silently preferred",
+			args: append([]string{"--file", "./fixtures/update.json", "--name", "images"}, ids...),
+			err:  fmt.Errorf(msg.ErrorFileWithSettingFlag.Error(), "name"),
+		},
+		{
+			name: "error file with a field the PATCH body does not have",
+			args: append([]string{"--file", "./fixtures/unknown_field.json"}, ids...),
+			err:  fmt.Errorf(msg.ErrorUpdateFileUnknownField.Error(), `"ttl"`),
+		},
+		{
+			name: "error file that is not JSON",
+			args: append([]string{"--file", "./fixtures/not_json.txt"}, ids...),
+			err:  utils.ErrorUnmarshalReader,
 		},
 		{
 			name: "error file does not exist",

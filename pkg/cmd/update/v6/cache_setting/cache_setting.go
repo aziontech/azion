@@ -1,10 +1,12 @@
 package cachesetting
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/MakeNowJust/heredoc"
 	msg "github.com/aziontech/azion-cli/messages/cache_setting"
@@ -21,9 +23,10 @@ import (
 )
 
 // Fields are the v4 command's, without the deprecated
-// --browser-cache-settings. The edge cache behavior, stale cache, large file
-// cache and cache by device group are settings only --file sets. Tiered cache
-// is not in the API's PATCH body, so update cannot change it.
+// --browser-cache-settings and with --tiered-caching-enabled, which v4 has
+// only on create. The edge cache behavior, stale cache, large file cache, the
+// tiered cache topology and cache by device group are settings only --file
+// sets.
 type Fields struct {
 	ApplicationID           int64
 	CacheSettingID          int64
@@ -37,17 +40,22 @@ type Fields struct {
 	CookieNames             []string
 	EnableCachingForPost    string
 	EnableCachingForOptions string
+	TieredCachingEnabled    string
 	Path                    string
 }
 
 // settingFlags are the flags that change the Cache Setting. Global flags such
 // as --format are inherited into cmd.Flags() and must not let an empty PATCH
-// through, so only these count as a field to update.
+// through, so only these and --file count as a field to update.
+//
+// --file carries the same settings, so it is refused together with any of
+// them: taking one source and dropping the other would report a setting that
+// was never sent.
 var settingFlags = []string{
 	"name", "browser-cache-behavior", "browser-cache-max-age",
 	"cache-by-query-string", "query-string-fields", "enable-caching-string-sort",
 	"cache-by-cookies", "cookie-names",
-	"enable-caching-for-post", "enable-caching-for-options", "file",
+	"enable-caching-for-post", "enable-caching-for-options", "tiered-caching-enabled",
 }
 
 // askInput prompts for a missing input; tests replace it.
@@ -66,11 +74,20 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
         $ azion update cache-setting --application-id 1673635839 --cache-setting-id 107313 --name "phototypesetting"
         $ azion update cache-setting --application-id 1673635839 --cache-setting-id 107313 --browser-cache-behavior override --browser-cache-max-age 3600
         $ azion update cache-setting --application-id 1673635839 --cache-setting-id 107313 --enable-caching-for-post true
+        $ azion update cache-setting --application-id 1673635839 --cache-setting-id 107313 --tiered-caching-enabled true
         $ azion update cache-setting --application-id 1673635839 --cache-setting-id 107313 --file "update.json"
         `),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if !anyFlagChanged(cmd, settingFlags...) {
+			fromFile := cmd.Flags().Changed("file")
+			if !fromFile && !anyFlagChanged(cmd, settingFlags...) {
 				return msg.ErrorNoFieldInformed
+			}
+			if fromFile {
+				for _, flag := range settingFlags {
+					if cmd.Flags().Changed(flag) {
+						return fmt.Errorf(msg.ErrorFileWithSettingFlag.Error(), flag)
+					}
+				}
 			}
 
 			// The IDs are never in the file: the v6 request body has none.
@@ -87,15 +104,13 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 			client := registry.ApplicationsV6(f)
 			request := sdk.PatchedCacheSettingRequest{}
 
-			if cmd.Flags().Changed("file") {
-				err := utils.FlagFileUnmarshalJSON(fields.Path, &request)
+			if fromFile {
+				err := requestFromFile(fields.Path, &request)
 				if err != nil {
-					logger.Debug("Error while parsing <"+fields.Path+"> file", zap.Error(err))
-					return utils.ErrorUnmarshalReader
+					return err
 				}
 
-				// --file counted as a field above; a file with no setting
-				// must not send an empty PATCH.
+				// A file with no setting must not send an empty PATCH.
 				body, err := json.Marshal(request)
 				if err != nil {
 					return err
@@ -141,8 +156,33 @@ func addFlags(flags *pflag.FlagSet, fields *Fields) {
 	flags.StringSliceVar(&fields.CookieNames, "cookie-names", []string{}, msg.FlagCookieNames)
 	flags.StringVar(&fields.EnableCachingForPost, "enable-caching-for-post", "", msg.FlagCachingForPostEnabled)
 	flags.StringVar(&fields.EnableCachingForOptions, "enable-caching-for-options", "", msg.FlagCachingForOptionsEnabled)
+	flags.StringVar(&fields.TieredCachingEnabled, "tiered-caching-enabled", "", msg.FlagTieredCachingEnabled)
 	flags.StringVar(&fields.Path, "file", "", msg.FlagUpdateFile)
 	flags.BoolP("help", "h", false, msg.UpdateFlagHelp)
+}
+
+// requestFromFile decodes the --file body. A field the PATCH body does not
+// have is refused: the SDK would drop it and the update would be reported as
+// done without it.
+func requestFromFile(path string, request *sdk.PatchedCacheSettingRequest) error {
+	data, err := utils.ReadFlagFile(path)
+	if err != nil {
+		logger.Debug("Error while reading <"+path+"> file", zap.Error(err))
+		return utils.ErrorUnmarshalReader
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(request); err != nil {
+		logger.Debug("Error while parsing <"+path+"> file", zap.Error(err))
+		// encoding/json has no typed error for an unknown field; its message
+		// is the only way to tell it from malformed JSON.
+		if field, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+			return fmt.Errorf(msg.ErrorUpdateFileUnknownField.Error(), field)
+		}
+		return utils.ErrorUnmarshalReader
+	}
+	return nil
 }
 
 // updateRequestFromFlags sets only the settings whose flag was given.
@@ -162,6 +202,20 @@ func updateRequestFromFlags(ctx context.Context, cmd *cobra.Command, fields *Fie
 			browser.SetMaxAge(fields.BrowserCacheMaxAge)
 		}
 		request.SetBrowserCache(browser)
+	}
+
+	modules := sdk.PatchedCacheSettingsModulesRequest{}
+	modulesSet := false
+
+	if changed("tiered-caching-enabled") {
+		tiered, err := strconv.ParseBool(fields.TieredCachingEnabled)
+		if err != nil {
+			return fmt.Errorf("%w: %q", msg.ErrorTieredCachingFlag, fields.TieredCachingEnabled)
+		}
+		cache := sdk.PatchedCacheSettingsCacheModuleRequest{}
+		cache.SetTieredCache(sdk.PatchedCacheSettingsTieredCacheModuleRequest{Enabled: &tiered})
+		modules.SetCache(cache)
+		modulesSet = true
 	}
 
 	accelerator := sdk.PatchedCacheSettingsApplicationAcceleratorModuleRequest{}
@@ -223,15 +277,17 @@ func updateRequestFromFlags(ctx context.Context, cmd *cobra.Command, fields *Fie
 		if err != nil {
 			return fmt.Errorf(msg.ErrorGetCache.Error(), err)
 		}
-		modules := current.GetModules()
-		currentAccelerator := modules.GetApplicationAccelerator()
+		currentModules := current.GetModules()
+		currentAccelerator := currentModules.GetApplicationAccelerator()
 		accelerator.SetCacheVaryByMethod(toggleMethods(currentAccelerator.GetCacheVaryByMethod(), toggles))
 		acceleratorSet = true
 	}
 
 	if acceleratorSet {
-		modules := sdk.PatchedCacheSettingsModulesRequest{}
 		modules.SetApplicationAccelerator(accelerator)
+		modulesSet = true
+	}
+	if modulesSet {
 		request.SetModules(modules)
 	}
 

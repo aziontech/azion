@@ -30,11 +30,13 @@ var (
 
 // Used only by the v6 command tree.
 var (
-	ErrorListCacheSettings     = errors.New("Failed to list your Cache Settings configurations: %s. Check your settings and try again. If the error persists, contact Azion support.")
-	ErrorInvalidApplicationID  = errors.New("The Application ID you provided is invalid. The value must be a positive integer. You may run the 'azion list application' command to check your Application ID")
-	ErrorInvalidCacheSettingID = errors.New("The Cache Setting ID you provided is invalid. The value must be a positive integer. You may run the 'azion list cache-setting' command to check your Cache Setting ID")
-	ErrorMandatoryName         = errors.New("The Cache Setting's name is missing. Provide the --name flag, or the --file flag followed by the filepath with the settings. Run the command 'azion create cache-setting --help' to display more information and try again")
-	ErrorNoFieldInformed       = errors.New("No setting to update was provided. Provide at least one setting flag, or the --file flag followed by the filepath with the settings. Run the command 'azion update cache-setting --help' to display more information and try again")
+	ErrorListCacheSettings      = errors.New("Failed to list your Cache Settings configurations: %s. Check your settings and try again. If the error persists, contact Azion support.")
+	ErrorInvalidApplicationID   = errors.New("The Application ID you provided is invalid. The value must be a positive integer. You may run the 'azion list application' command to check your Application ID")
+	ErrorInvalidCacheSettingID  = errors.New("The Cache Setting ID you provided is invalid. The value must be a positive integer. You may run the 'azion list cache-setting' command to check your Cache Setting ID")
+	ErrorMandatoryName          = errors.New("The Cache Setting's name is missing. Provide the --name flag, or the --file flag followed by the filepath with the settings. Run the command 'azion create cache-setting --help' to display more information and try again")
+	ErrorNoFieldInformed        = errors.New("No setting to update was provided. Provide at least one setting flag, or the --file flag followed by the filepath with the settings. Run the command 'azion update cache-setting --help' to display more information and try again")
+	ErrorFileWithSettingFlag    = errors.New("The --file flag cannot be used together with --%s: the settings come either from the file or from the flags. Remove one of them and try again")
+	ErrorUpdateFileUnknownField = errors.New("The file has a field that a Cache Settings update cannot send: %s. Remove it from the file and try again. Run the command 'azion update cache-setting --help' to display more information")
 )
 
 // Used only by the v3 command tree (bug-fix-only; see doc/plan.md).

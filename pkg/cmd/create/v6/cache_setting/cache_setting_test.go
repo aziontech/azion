@@ -154,6 +154,16 @@ func TestNewCmd(t *testing.T) {
 			err:  fmt.Errorf("%w: %q", msg.ErrorTieredCachingFlag, ""),
 		},
 		{
+			name: "error --file with a setting flag is refused, not silently preferred",
+			args: []string{"--application-id", "42", "--file", "./fixtures/create.json", "--name", "images"},
+			err:  fmt.Errorf(msg.ErrorFileWithSettingFlag.Error(), "name"),
+		},
+		{
+			name: "error --file with a setting flag the flags branch would have validated",
+			args: []string{"--application-id", "42", "--file", "./fixtures/create.json", "--tiered-caching-enabled", "yes please"},
+			err:  fmt.Errorf(msg.ErrorFileWithSettingFlag.Error(), "tiered-caching-enabled"),
+		},
+		{
 			name: "error file does not exist",
 			args: []string{"--application-id", "42", "--file", "./fixtures/no_exist.json"},
 			err:  utils.ErrorUnmarshalReader,

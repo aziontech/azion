@@ -1,0 +1,6 @@
+{
+  "name": "from file",
+  "modules": {
+    "cache": { "max_age": 120, "ttl": 120 }
+  }
+}

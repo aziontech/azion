@@ -38,6 +38,16 @@ type Fields struct {
 	Path                    string
 }
 
+// settingFlags are the flags that set the Cache Setting. --file carries the
+// same settings, so it is refused together with any of them: taking one
+// source and dropping the other would report a setting that was never sent.
+var settingFlags = []string{
+	"name", "browser-cache-behavior", "browser-cache-max-age",
+	"cache-by-query-string", "query-string-fields", "enable-caching-string-sort",
+	"cache-by-cookies", "cookie-names",
+	"enable-caching-for-post", "enable-caching-for-options", "tiered-caching-enabled",
+}
+
 // askInput prompts for a missing input; tests replace it.
 var askInput = utils.AskInput
 
@@ -65,6 +75,12 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 			request := sdk.CacheSettingRequest{}
 
 			if cmd.Flags().Changed("file") {
+				for _, flag := range settingFlags {
+					if cmd.Flags().Changed(flag) {
+						return fmt.Errorf(msg.ErrorFileWithSettingFlag.Error(), flag)
+					}
+				}
+
 				err := utils.FlagFileUnmarshalJSON(fields.Path, &request)
 				if err != nil {
 					logger.Debug("Error while parsing <"+fields.Path+"> file", zap.Error(err))
