@@ -1,6 +1,6 @@
 package ruleengine
 
-// Used by both the v3 and the v4 command trees.
+// Used by the v3, v4 and v6 command trees.
 var (
 	//list cmd
 	RulesEngineListUsage            = "rules-engine"

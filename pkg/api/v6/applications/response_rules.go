@@ -2,6 +2,7 @@ package applications
 
 import (
 	"context"
+	"math"
 
 	"github.com/aziontech/azion-cli/pkg/contracts"
 
@@ -123,5 +124,94 @@ func (c *Client) OrderResponseRules(ctx context.Context, id int64, versionID str
 		return version.ErrorFor(errBody, httpResp, err)
 	}
 
+	return nil
+}
+
+// The calls below act on the Application itself rather than on one of its
+// versions, as the application commands do: the API writes them to the
+// Application's current Draft.
+
+// ListApplicationResponseRules returns one page of the Application's response
+// rules. opts.Filter narrows it by name and opts.OrderBy sets the ordering.
+func (c *Client) ListApplicationResponseRules(ctx context.Context, id int64, opts *contracts.ListOptions) (*sdk.PaginatedResponsePhaseRuleList, error) {
+	logger.Debug("List Application response rules", zap.Int64("id", id))
+
+	req := c.apiClient.ApplicationsResponseRulesAPI.ListApplicationResponseRules(ctx, id)
+	if opts != nil {
+		// Zero means unspecified. A negative value, or a page size the SDK's
+		// int32 cannot hold, is refused here rather than dropped or wrapped
+		// around, which would list something else than was asked for.
+		if opts.Page < 0 {
+			return nil, ErrInvalidPage
+		}
+		if opts.PageSize < 0 || opts.PageSize > math.MaxInt32 {
+			return nil, ErrInvalidPageSize
+		}
+		if opts.Page > 0 {
+			req = req.Page(opts.Page)
+		}
+		if opts.PageSize > 0 {
+			req = req.PageSize(int32(opts.PageSize))
+		}
+		if opts.OrderBy != "" {
+			req = req.Ordering(opts.OrderBy)
+		}
+		if opts.Filter != "" {
+			req = req.Name(opts.Filter)
+		}
+	}
+
+	res, httpResp, err := req.Execute()
+	if err != nil {
+		return nil, apiError("listing response rules", httpResp, err)
+	}
+	return res, nil
+}
+
+// GetApplicationResponseRule returns one response rule of the Application.
+func (c *Client) GetApplicationResponseRule(ctx context.Context, id, ruleID int64) (*sdk.ResponsePhaseRule, error) {
+	logger.Debug("Get Application response rule", zap.Int64("id", id), zap.Int64("rule_id", ruleID))
+
+	res, httpResp, err := c.apiClient.ApplicationsResponseRulesAPI.
+		RetrieveApplicationResponseRule(ctx, id, ruleID).Execute()
+	if err != nil {
+		return nil, apiError("getting a response rule", httpResp, err)
+	}
+	return &res.Data, nil
+}
+
+// CreateApplicationResponseRule creates a response rule in the Application.
+func (c *Client) CreateApplicationResponseRule(ctx context.Context, id int64, req sdk.ResponsePhaseRuleRequest) (*sdk.ResponsePhaseRule, error) {
+	logger.Debug("Create Application response rule", zap.Int64("id", id))
+
+	res, httpResp, err := c.apiClient.ApplicationsResponseRulesAPI.
+		CreateApplicationResponseRule(ctx, id).ResponsePhaseRuleRequest(req).Execute()
+	if err != nil {
+		return nil, apiError("creating a response rule", httpResp, err)
+	}
+	return &res.Data, nil
+}
+
+// PartialUpdateApplicationResponseRule changes only the fields set in req (PATCH).
+func (c *Client) PartialUpdateApplicationResponseRule(ctx context.Context, id, ruleID int64, req sdk.PatchedResponsePhaseRuleRequest) (*sdk.ResponsePhaseRule, error) {
+	logger.Debug("Partial update Application response rule", zap.Int64("id", id), zap.Int64("rule_id", ruleID))
+
+	res, httpResp, err := c.apiClient.ApplicationsResponseRulesAPI.
+		PartialUpdateApplicationResponseRule(ctx, id, ruleID).PatchedResponsePhaseRuleRequest(req).Execute()
+	if err != nil {
+		return nil, apiError("updating a response rule", httpResp, err)
+	}
+	return &res.Data, nil
+}
+
+// DeleteApplicationResponseRule deletes a response rule of the Application.
+func (c *Client) DeleteApplicationResponseRule(ctx context.Context, id, ruleID int64) error {
+	logger.Debug("Delete Application response rule", zap.Int64("id", id), zap.Int64("rule_id", ruleID))
+
+	httpResp, err := c.apiClient.ApplicationsResponseRulesAPI.
+		DeleteApplicationResponseRule(ctx, id, ruleID).Execute()
+	if err != nil {
+		return apiError("deleting a response rule", httpResp, err)
+	}
 	return nil
 }
