@@ -39,6 +39,7 @@ import (
 	v4WorkloadDeployment "github.com/aziontech/azion-cli/pkg/cmd/create/v4/workload_deployment"
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/create/v4/workloads"
 	v6Applications "github.com/aziontech/azion-cli/pkg/cmd/create/v6/applications"
+	v6Deployment "github.com/aziontech/azion-cli/pkg/cmd/create/v6/deployment"
 	v6Function "github.com/aziontech/azion-cli/pkg/cmd/create/v6/function"
 	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/create/v6/storage"
 	v6Workload "github.com/aziontech/azion-cli/pkg/cmd/create/v6/workload"
@@ -89,6 +90,7 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V6Only(v6Applications.NewCmd),
 	cmdregistry.V6Only(v6Function.NewCmd),
 	cmdregistry.V6Only(v6Storage.NewCmd),
+	cmdregistry.V6Only(v6Deployment.NewCmd),
 	cmdregistry.V6Only(v6Workload.NewCmd),
 	cmdregistry.V4Only(v4Workloads.NewCmd),
 	cmdregistry.V4Only(v4WorkloadDeployment.NewCmd),
@@ -128,6 +130,7 @@ var examples = map[apiversion.Version]string{
 		$ azion create profile -h
 		$ azion create storage bucket -h
 		$ azion create storage object -h
+		$ azion create deployment -h
 		$ azion create workload -h
         `,
 	apiversion.V4: `

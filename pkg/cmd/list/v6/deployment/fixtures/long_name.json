@@ -1,0 +1,4 @@
+{
+  "count": 1, "total_pages": 1, "page": 1, "page_size": 50,
+  "results": [ {"id": 1337, "name": "a-deployment-name-longer-than-thirty-bytes", "binding_policy": "FLEXIBLE", "deployment_policy": "single_version", "version_id": "D7A2B9C1", "version_state": "ready", "last_editor": null, "last_modified": null, "description": null} ]
+}

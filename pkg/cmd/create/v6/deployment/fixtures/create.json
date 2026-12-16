@@ -1,0 +1,5 @@
+{
+  "name": "SUUPA_DEPLOYMENT",
+  "binding_policy": "STRICT",
+  "strategy_defaults": { "skew_protection": { "enabled": true, "default_ttl_seconds": 3600 } }
+}

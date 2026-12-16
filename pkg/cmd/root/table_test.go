@@ -123,15 +123,15 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 	}
 
 	// The CRUD verbs offer the resources with a v6 implementation
-	// (application, function, storage and workload), profile where it
-	// exists, and list presets, which asks the bundler and no API; nothing
-	// that calls the v3 or v4 API.
+	// (application, deployment, function, storage and workload), profile
+	// where it exists, and list presets, which asks the bundler and no API;
+	// nothing that calls the v3 or v4 API.
 	wantSubs := map[string]string{
-		"create":   "application,function,profile,storage,workload",
-		"delete":   "application,function,profile,storage,workload",
-		"describe": "application,function,storage,workload",
-		"list":     "application,function,presets,storage,workload",
-		"update":   "application,function,storage,workload",
+		"create":   "application,deployment,function,profile,storage,workload",
+		"delete":   "application,deployment,function,profile,storage,workload",
+		"describe": "application,deployment,function,storage,workload",
+		"list":     "application,deployment,function,presets,storage,workload",
+		"update":   "application,deployment,function,storage,workload",
 	}
 	for verb, want := range wantSubs {
 		var subs []string
