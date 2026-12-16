@@ -39,11 +39,16 @@ func FileType(data []byte) (string, error) {
 	if !ok {
 		return "", nil
 	}
-	var connectorType string
+	// A pointer, so that a null is told from a string: decoded into a plain
+	// string it would read as no type at all, and --type would replace it.
+	var connectorType *string
 	if err := json.Unmarshal(raw, &connectorType); err != nil {
 		return "", fmt.Errorf(`the "type" field must be a string: %w`, err)
 	}
-	return connectorType, nil
+	if connectorType == nil {
+		return "", errors.New(`the "type" field must be a string, not null`)
+	}
+	return *connectorType, nil
 }
 
 // ParseCreate builds the create body for connectorType from a JSON body that

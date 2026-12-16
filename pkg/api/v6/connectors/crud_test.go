@@ -155,7 +155,7 @@ func TestFileType(t *testing.T) {
 		"type present":         {data: `{"type":"storage","name":"a"}`, want: "storage"},
 		"type absent":          {data: `{"name":"a"}`},
 		"type is not a string": {data: `{"type":7}`, fail: true},
-		"type is null":         {data: `{"type":null}`},
+		"type is null":         {data: `{"type":null}`, fail: true},
 		"not an object":        {data: `["http"]`, fail: true},
 		"null":                 {data: `null`, fail: true},
 		"not JSON":             {data: `name: a`, fail: true},
