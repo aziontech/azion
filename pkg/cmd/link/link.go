@@ -112,7 +112,7 @@ func NewCobraCmd(link *LinkCmd, f *cmdutil.Factory) *cobra.Command {
 		$ azion link
 		$ azion link --help
 		$ azion link --name "thisisatest" --preset astro
-		$ azion list presets   # every value --preset accepts
+		$ azion list presets   # lists every value available for the --preset flag
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			info.GlobalFlagAll = f.GlobalFlagAll

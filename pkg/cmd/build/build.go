@@ -47,7 +47,7 @@ func NewCobraCmd(build *BuildCmd) *cobra.Command {
 		Long:          msg.BuildLongDescription,
 		SilenceErrors: true,
 		SilenceUsage:  true,
-		Example:       heredoc.Doc("\n$ azion build\n$ azion build --preset astro\n$ azion list presets   # every value --preset accepts\n"),
+		Example:       heredoc.Doc("\n$ azion build\n$ azion build --preset astro\n$ azion list presets   # lists every value available for the --preset flag\n"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			msgs := []string{}
 			return build.run(fields, &msgs)
