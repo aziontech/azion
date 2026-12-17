@@ -1,0 +1,6 @@
+{
+  "name": "staging",
+  "deployment_policy": "versioned_urls",
+  "robots_policy": "noindex",
+  "branch_tracking": { "enabled": true, "mode": "branch_is", "branch_match": "main" }
+}

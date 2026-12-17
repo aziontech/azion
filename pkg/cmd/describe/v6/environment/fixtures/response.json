@@ -1,0 +1,24 @@
+{
+  "data": {
+    "id": 1337,
+    "version_id": "E7A2B9C1",
+    "name": "staging",
+    "description": "Staging site",
+    "deployment_policy": "versioned_urls",
+    "log_verbosity": "verbose",
+    "robots_policy": "noindex",
+    "protection": {
+      "azion_authentication": { "enabled": false },
+      "password_protection": { "enabled": false, "secret_id": null },
+      "ip_allowlist": { "enabled": true, "cidrs": ["10.0.0.0/8"] },
+      "sso_enforcement": { "enabled": false, "idp_id": null, "allowed_domains": [] }
+    },
+    "branch_tracking": { "enabled": true, "mode": "branch_is", "branch_match": "main" },
+    "version_state": "draft",
+    "product_version": "1.0",
+    "created_at": "2026-11-20T10:00:00Z",
+    "last_modified": "2026-11-23T15:00:39Z",
+    "created_by": "someone@azion.com",
+    "last_editor": "someone@azion.com"
+  }
+}

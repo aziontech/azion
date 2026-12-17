@@ -1,0 +1,6 @@
+{
+  "count": 1,
+  "results": [
+    { "id": 1337, "name": "an-environment-name-longer-than-thirty-bytes", "deployment_policy": "single_version" }
+  ]
+}
