@@ -11,17 +11,18 @@ const (
 	PolicyVersionedURLs = "versioned_urls"
 )
 
-// Environment is what the deploy needs from one.
+// Environment is what the deploy and the create command need from one.
 type Environment struct {
 	ID               int64
 	Name             string
 	DeploymentPolicy string
+	VersionID        string
 	VersionState     version.State
 }
 
 func environmentFrom(e *sdk.Environment) Environment {
 	return Environment{
 		ID: e.GetId(), Name: e.GetName(), DeploymentPolicy: e.GetDeploymentPolicy(),
-		VersionState: version.State(e.GetVersionState()),
+		VersionID: e.GetVersionId(), VersionState: version.State(e.GetVersionState()),
 	}
 }

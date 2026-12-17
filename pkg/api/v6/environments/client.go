@@ -1,6 +1,6 @@
-// Package environments is the API v6 client for Environments. The deploy only
-// reads them: every account already has Production, and creating or editing
-// an Environment is not part of a deploy.
+// Package environments is the API v6 client for Environments. The deploy
+// finds them by name and creates the ones its manifest declares; the
+// environment commands list, describe, create, update and delete them.
 package environments
 
 import (

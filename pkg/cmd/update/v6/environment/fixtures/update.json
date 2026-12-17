@@ -1,0 +1,4 @@
+{
+  "name": "renamed",
+  "branch_tracking": { "enabled": true, "mode": "branch_starts_with", "branch_match": "release/" }
+}
