@@ -39,8 +39,8 @@ import (
 	v4Workloads "github.com/aziontech/azion-cli/pkg/cmd/describe/v4/workloads"
 	v6Applications "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/applications"
 	v6CacheSetting "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/cache_setting"
-	v6Deployment "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/deployment"
 	v6Connector "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/connector"
+	v6Deployment "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/deployment"
 	v6Function "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/function"
 	v6FunctionInstance "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/function_instance"
 	v6RulesEngine "github.com/aziontech/azion-cli/pkg/cmd/describe/v6/rules_engine"
@@ -94,8 +94,8 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V4Only(v4Storage.NewCmd),
 	cmdregistry.V6Only(v6Applications.NewCmd),
 	cmdregistry.V6Only(v6CacheSetting.NewCmd),
-	cmdregistry.V6Only(v6Deployment.NewCmd),
 	cmdregistry.V6Only(v6Connector.NewCmd),
+	cmdregistry.V6Only(v6Deployment.NewCmd),
 	cmdregistry.V6Only(v6Function.NewCmd),
 	cmdregistry.V6Only(v6FunctionInstance.NewCmd),
 	cmdregistry.V6Only(v6RulesEngine.NewCmd),
@@ -132,8 +132,8 @@ var examples = map[apiversion.Version]string{
 		$ azion describe --help
 		$ azion describe application -h
 		$ azion describe cache-setting -h
-		$ azion describe deployment -h
 		$ azion describe connector -h
+		$ azion describe deployment -h
 		$ azion describe function -h
 		$ azion describe function-instance -h
 		$ azion describe rules-engine -h
