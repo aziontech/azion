@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"time"
 
+	"github.com/aziontech/azion-cli/pkg/strictjson"
 	sdk "github.com/aziontech/azionapi-v6-go-sdk/azion-api"
 )
 
@@ -141,72 +141,14 @@ func ParseUpdate(data []byte, connectorType string) (sdk.PatchedConnectorRequest
 }
 
 // decodeVariant decodes data into one variant of the request and refuses a
-// field the variant would not send.
-//
-// The SDK refuses unknown fields only at the top of a variant. Most of its
-// nested models drop them, so a misspelled attribute would be left out of the
-// request and the command would report a setting it never sent. The check
-// therefore compares the fields given with the fields the decoded variant
-// marshals back.
+// field the variant would not send, which strictjson.Decode explains.
 func decodeVariant[T any](data []byte, connectorType string) (*T, error) {
-	variant := new(T)
-	if err := json.Unmarshal(data, variant); err != nil {
-		return nil, err
+	variant, err := strictjson.Decode[T](data)
+	var dropped *strictjson.DroppedFieldError
+	if errors.As(err, &dropped) {
+		return nil, fmt.Errorf("the field %q cannot be sent in a %q Connector request", dropped.Field, connectorType)
 	}
-
-	body, err := json.Marshal(variant)
-	if err != nil {
-		return nil, err
-	}
-	var given, sent any
-	if err := json.Unmarshal(data, &given); err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(body, &sent); err != nil {
-		return nil, err
-	}
-	if field, dropped := droppedField(given, sent, ""); dropped {
-		return nil, fmt.Errorf("the field %q cannot be sent in a %q Connector request", field, connectorType)
-	}
-	return variant, nil
-}
-
-// droppedField returns the path of the first field of given that sent does
-// not have. A null is a field given like any other: the SDK leaves most of
-// them out of the body, and those are reported; the few it sends as null
-// pass.
-func droppedField(given, sent any, path string) (string, bool) {
-	switch given := given.(type) {
-	case nil:
-		return path, sent != nil
-	case map[string]any:
-		sentFields, _ := sent.(map[string]any)
-		for _, name := range slices.Sorted(maps.Keys(given)) {
-			value := given[name]
-			fieldPath := name
-			if path != "" {
-				fieldPath = path + "." + name
-			}
-			sentValue, ok := sentFields[name]
-			if !ok {
-				return fieldPath, true
-			}
-			if field, dropped := droppedField(value, sentValue, fieldPath); dropped {
-				return field, true
-			}
-		}
-	case []any:
-		sentItems, _ := sent.([]any)
-		if len(sentItems) != len(given) {
-			return path, true
-		}
-		for i := range given {
-			if field, dropped := droppedField(given[i], sentItems[i], fmt.Sprintf("%s[%d]", path, i)); dropped {
-				return field, true
-			}
-		}
-	}
-	return "", false
+	return variant, err
 }
 
 // withType returns the JSON object in data with "type" set to connectorType
