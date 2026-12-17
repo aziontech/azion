@@ -108,8 +108,20 @@ func TestPublish(t *testing.T) {
 			expectError: true,
 		},
 		{
-			name:        "non-positive timeout",
-			args:        []string{"--connector-id", "42", "--timeout", "0s"},
+			name:        "empty version ID",
+			args:        []string{"--connector-id", "42", "--version-id", ""},
+			err:         publishmsg.ErrorEmptyVersionID,
+			expectError: true,
+		},
+		{
+			name:        "blank version ID",
+			args:        []string{"--connector-id", "42", "--version-id", "  "},
+			err:         publishmsg.ErrorEmptyVersionID,
+			expectError: true,
+		},
+		{
+			name:        "non-positive build timeout",
+			args:        []string{"--connector-id", "42", "--build-timeout", "0s"},
 			err:         publishmsg.ErrorInvalidTimeout,
 			expectError: true,
 		},
@@ -165,4 +177,63 @@ func TestPublish(t *testing.T) {
 			}
 		})
 	}
+}
+
+// authRecorder keeps the Authorization header of every request.
+type authRecorder struct {
+	api  *v6test.API
+	seen []string
+}
+
+func (r *authRecorder) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.seen = append(r.seen, req.Header.Get("Authorization"))
+	return r.api.RoundTrip(req)
+}
+
+// --token is applied to the factory after the command tree is built (in the
+// root's PersistentPreRunE), so every call must use the token the factory
+// holds when the command runs, not the one it held when it was built.
+func TestPublishUsesTheTokenOfTheRun(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+	api := &v6test.API{}
+	api.On("GET", versions+"/V1", v6test.JSON(item("V1", "draft")), v6test.JSON(item("V1", "ready")))
+	api.On("POST", versions+"/V1/build", v6test.Status(http.StatusAccepted))
+	rec := &authRecorder{api: api}
+
+	f, _ := factory(api)
+	f.HttpClient = &http.Client{Transport: rec}
+	startup := viper.New()
+	startup.Set("api_v6_url", v6test.URL)
+	startup.Set("token", "startup")
+	f.Config = startup
+
+	publishCmd := NewPublishCmd(f)
+	publishCmd.Poll = poll.Options{After: instant}
+	cmd := NewCobraCmd(publishCmd, f)
+
+	// What the root does with --token before RunE: a new Config.
+	validated := viper.New()
+	validated.Set("api_v6_url", v6test.URL)
+	validated.Set("token", "validated")
+	f.Config = validated
+	cmd.SetArgs([]string{"--connector-id", "42", "--version-id", "V1"})
+	require.NoError(t, cmd.Execute())
+
+	require.NotEmpty(t, rec.seen)
+	for _, auth := range rec.seen {
+		assert.Equal(t, "token validated", auth)
+	}
+}
+
+// --timeout is the root's, read as whole seconds before the command tree is
+// built. A local --timeout taking a duration would stop that early read at
+// "5m" and lose a --token or --config written after it, so the wait has its
+// own name.
+func TestBuildTimeoutDoesNotShadowTheGlobalTimeout(t *testing.T) {
+	f, _ := factory(&v6test.API{})
+	cmd := NewCmd(f)
+
+	assert.Nil(t, cmd.Flags().Lookup("timeout"))
+	require.NotNil(t, cmd.Flags().Lookup("build-timeout"))
+	assert.Equal(t, "duration", cmd.Flags().Lookup("build-timeout").Value.Type())
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -23,10 +24,8 @@ import (
 )
 
 type PublishCmd struct {
-	Io             *iostreams.IOStreams
-	AskInput       func(string) (string, error)
-	Client         version.Versioned
-	CurrentVersion func(context.Context, int64) (string, error)
+	Io       *iostreams.IOStreams
+	AskInput func(string) (string, error)
 	// Poll tunes the wait; tests replace its clock.
 	Poll        poll.Options
 	ConnectorID int64
@@ -35,22 +34,9 @@ type PublishCmd struct {
 }
 
 func NewPublishCmd(f *cmdutil.Factory) *PublishCmd {
-	client := registry.ConnectorsV6(f)
 	return &PublishCmd{
 		Io:       f.IOStreams,
 		AskInput: utils.AskInput,
-		Client:   client,
-		CurrentVersion: func(ctx context.Context, id int64) (string, error) {
-			res, err := client.Get(ctx, id)
-			if err != nil {
-				return "", err
-			}
-			// A Connector is one of several types; each carries the version.
-			if obj, ok := res.GetActualInstance().(version.Meta); ok {
-				return obj.GetVersionId(), nil
-			}
-			return "", nil
-		},
 	}
 }
 
@@ -64,12 +50,18 @@ func NewCobraCmd(publish *PublishCmd, f *cmdutil.Factory) *cobra.Command {
 		Example: heredoc.Doc(`
 		$ azion publish connector --connector-id 1234
 		$ azion publish connector --connector-id 1234 --version-id A32XCE2E
-		$ azion publish connector --connector-id 1234 --timeout 5m
+		$ azion publish connector --connector-id 1234 --build-timeout 5m
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := cmdutil.ResolveID(cmd, "connector-id", publish.ConnectorID, publish.AskInput, msg.AskInput, msg.ErrorInvalidConnectorID)
 			if err != nil {
 				return err
+			}
+			// An empty --version-id is refused rather than read as "the
+			// current version": a script passing an unset variable would
+			// otherwise build a version it never named.
+			if cmd.Flags().Changed("version-id") && strings.TrimSpace(publish.VersionID) == "" {
+				return publishmsg.ErrorEmptyVersionID
 			}
 			if publish.Timeout <= 0 {
 				return publishmsg.ErrorInvalidTimeout
@@ -80,12 +72,27 @@ func NewCobraCmd(publish *PublishCmd, f *cmdutil.Factory) *cobra.Command {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 
+			// The client is made here, not when the command tree is built:
+			// only now does the factory carry the validated --token.
+			client := registry.ConnectorsV6(f)
+			currentVersion := func(ctx context.Context, id int64) (string, error) {
+				res, err := client.Get(ctx, id)
+				if err != nil {
+					return "", err
+				}
+				// A Connector is one of several types; each carries the version.
+				if obj, ok := res.GetActualInstance().(version.Meta); ok {
+					return obj.GetVersionId(), nil
+				}
+				return "", nil
+			}
+
 			opts := publish.Poll
 			opts.Timeout = publish.Timeout
 			p := &publisher.Publisher{
 				Kind:           msg.Kind,
-				Client:         publish.Client,
-				CurrentVersion: publish.CurrentVersion,
+				Client:         client,
+				CurrentVersion: currentVersion,
 				Poll:           opts,
 				Out:            f.IOStreams.Out,
 				Format:         f.Flags.Format,
@@ -107,7 +114,7 @@ func NewCobraCmd(publish *PublishCmd, f *cmdutil.Factory) *cobra.Command {
 
 	cobraCmd.Flags().Int64Var(&publish.ConnectorID, "connector-id", 0, msg.FlagID)
 	cobraCmd.Flags().StringVar(&publish.VersionID, "version-id", "", publishmsg.FlagVersionID)
-	cobraCmd.Flags().DurationVar(&publish.Timeout, "timeout", poll.DefaultTimeout, publishmsg.FlagTimeout)
+	cobraCmd.Flags().DurationVar(&publish.Timeout, "build-timeout", poll.DefaultTimeout, publishmsg.FlagTimeout)
 	cobraCmd.Flags().BoolP("help", "h", false, msg.HelpFlag)
 
 	return cobraCmd
