@@ -1,0 +1,4 @@
+{
+  "name": "renamed",
+  "strategy_defaults": { "skew_protection": { "enabled": true, "default_ttl_seconds": 300 } }
+}

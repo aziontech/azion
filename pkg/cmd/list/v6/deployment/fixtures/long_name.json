@@ -1,0 +1,6 @@
+{
+  "count": 1,
+  "results": [
+    { "id": 1337, "name": "a-deployment-name-longer-than-thirty-bytes", "binding_policy": "FLEXIBLE", "deployment_policy": "single_version" }
+  ]
+}

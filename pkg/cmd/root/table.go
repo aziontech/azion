@@ -48,9 +48,9 @@ import (
 // build, dev, deploy), the ones that touch no resource API (login, logout,
 // profiles, version, whoami, completion, reset), `create profile` /
 // `delete profile`, and the CRUD verbs for the resources that have a v6
-// implementation (application, cache-setting, connector, function,
-// rules-engine, storage and workload), and purge. Every other resource stays
-// on v3 and v4 until it has one.
+// implementation (application, cache-setting, connector, deployment,
+// function, function-instance, rules-engine, storage and workload), and
+// purge. Every other resource stays on v3 and v4 until it has one.
 var children = []cmdregistry.Entry{
 	// Every generation.
 	cmdregistry.Any(completion.NewCmd),
@@ -62,8 +62,9 @@ var children = []cmdregistry.Entry{
 
 	// The CRUD verbs. Each dispatcher is one shell that reads the children
 	// table in its own file, which decides per resource which generations see
-	// it; on v6 they offer application, cache-setting, connector, function,
-	// rules-engine, storage and workload (and profile, for create and delete).
+	// it; on v6 they offer application, cache-setting, connector, deployment,
+	// function, function-instance, rules-engine, storage and workload (and
+	// profile, for create and delete).
 	cmdregistry.Any(create.NewCmd),
 	cmdregistry.Any(delete.NewCmd),
 	cmdregistry.Any(describe.NewCmd),
