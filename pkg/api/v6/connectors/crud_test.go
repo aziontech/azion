@@ -148,12 +148,14 @@ func TestNotFoundIsReported(t *testing.T) {
 
 func TestFileType(t *testing.T) {
 	for name, tc := range map[string]struct {
-		data string
-		want string
-		fail bool
+		data  string
+		want  string
+		given bool
+		fail  bool
 	}{
-		"type present":         {data: `{"type":"storage","name":"a"}`, want: "storage"},
+		"type present":         {data: `{"type":"storage","name":"a"}`, want: "storage", given: true},
 		"type absent":          {data: `{"name":"a"}`},
+		"type is empty":        {data: `{"type":"","name":"a"}`, given: true},
 		"type is not a string": {data: `{"type":7}`, fail: true},
 		"type is null":         {data: `{"type":null}`, fail: true},
 		"not an object":        {data: `["http"]`, fail: true},
@@ -162,13 +164,14 @@ func TestFileType(t *testing.T) {
 		"two objects":          {data: `{"type":"http"} {"type":"storage"}`, fail: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := FileType([]byte(tc.data))
+			got, given, err := FileType([]byte(tc.data))
 			if tc.fail {
 				require.Error(t, err)
 				return
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
+			assert.Equal(t, tc.given, given)
 		})
 	}
 }
@@ -263,6 +266,12 @@ func TestParseCreate(t *testing.T) {
 			data: `{"name":"assets","type":"http","attributes":{"bucket":"assets"}}`,
 			typ:  "storage",
 			fail: `the body is of type "http", not "storage"`,
+		},
+		{
+			name: "an empty type is not replaced by the one asked for",
+			data: `{"name":"assets","type":"","attributes":{"bucket":"assets"}}`,
+			typ:  "storage",
+			fail: `the body is of type "", not "storage"`,
 		},
 		{
 			name: "content after the JSON value",
@@ -426,7 +435,7 @@ func assertSentAs(t *testing.T, req json.Marshaler, connectorType string) {
 	t.Helper()
 	body, err := json.Marshal(req)
 	require.NoError(t, err)
-	sent, err := FileType(body)
+	sent, _, err := FileType(body)
 	require.NoError(t, err)
 	require.Equal(t, connectorType, sent)
 }

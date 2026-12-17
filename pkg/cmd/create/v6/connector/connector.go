@@ -57,7 +57,7 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 				return err
 			}
 
-			fileType, err := api.FileType(data)
+			fileType, typeInFile, err := api.FileType(data)
 			if err != nil {
 				logger.Debug("Error while parsing <"+fields.Path+"> file", zap.Error(err))
 				return utils.ErrorUnmarshalReader
@@ -68,14 +68,15 @@ func NewCmd(f *cmdutil.Factory) *cobra.Command {
 			// the other did not describe.
 			connectorType := fileType
 			if cmd.Flags().Changed("type") {
-				if fileType != "" && fileType != fields.Type {
+				if typeInFile && fileType != fields.Type {
 					return fmt.Errorf(msg.ErrorTypeConflict.Error(), fields.Type, fileType)
 				}
 				connectorType = fields.Type
 			}
-			// Asked for only when neither names one. An empty --type is a
-			// type given, which the check below refuses.
-			if connectorType == "" && !cmd.Flags().Changed("type") {
+			// Asked for only when neither names one. An empty type, in the
+			// flag or in the file, is a type given, which the check below
+			// refuses.
+			if !typeInFile && !cmd.Flags().Changed("type") {
 				answer, err := askInput(msg.CreateAskConnectorType)
 				if err != nil {
 					logger.Debug("Error while parsing answer", zap.Error(err))

@@ -98,6 +98,18 @@ func TestCreate(t *testing.T) {
 			err:  fmt.Sprintf(msg.ErrorInvalidType.Error(), "", types),
 		},
 		{
+			// An empty "type" is a type given, and an invalid one: it is
+			// neither asked again nor replaced by the flag.
+			name: "error empty type in the file is refused, not asked again",
+			args: []string{"--file", "./fixtures/empty_type.json"},
+			err:  fmt.Sprintf(msg.ErrorInvalidType.Error(), "", types),
+		},
+		{
+			name: "error empty type in the file is not replaced by the flag",
+			args: []string{"--file", "./fixtures/empty_type.json", "--type", "storage"},
+			err:  fmt.Sprintf(msg.ErrorTypeConflict.Error(), "storage", ""),
+		},
+		{
 			name: "error attributes of another type",
 			args: []string{"--file", "./fixtures/storage_no_type.json", "--type", "http"},
 			err:  fmt.Sprintf(msg.ErrorParseConnectorFile.Error(), "no value given for required property addresses", "http"),

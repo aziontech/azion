@@ -79,6 +79,16 @@ func TestUpdate(t *testing.T) {
 			err:  fmt.Sprintf(msg.ErrorInvalidType.Error(), "", types),
 		},
 		{
+			name: "error empty type in the file is refused, not asked again",
+			args: []string{"--connector-id", "4312", "--file", "./fixtures/empty_type.json"},
+			err:  fmt.Sprintf(msg.ErrorInvalidType.Error(), "", types),
+		},
+		{
+			name: "error empty type in the file is not replaced by the flag",
+			args: []string{"--connector-id", "4312", "--type", "http", "--file", "./fixtures/empty_type.json"},
+			err:  fmt.Sprintf(msg.ErrorTypeConflict.Error(), "http", ""),
+		},
+		{
 			name: "error file with nothing to update",
 			args: []string{"--connector-id", "4312", "--file", "./fixtures/only_type.json"},
 			err:  msg.ErrorNoFieldInformed.Error(),

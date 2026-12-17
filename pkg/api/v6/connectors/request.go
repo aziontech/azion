@@ -23,32 +23,33 @@ func IsValidType(connectorType string) bool {
 // nothing.
 var ErrNothingToUpdate = errors.New("the Connector JSON has no field to update")
 
-// FileType returns the "type" field of a Connector JSON body, or an empty
-// string when the body has none. A body that is not a JSON object, or whose
-// "type" is not a string, is an error.
-func FileType(data []byte) (string, error) {
+// FileType returns the "type" field of a Connector JSON body and whether the
+// body has one. An empty "type" is a type given, so that the caller refuses
+// it as invalid and neither asks for another nor replaces it. A body that is
+// not a JSON object, or whose "type" is not a string, is an error.
+func FileType(data []byte) (connectorType string, given bool, err error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
-		return "", err
+		return "", false, err
 	}
 	if fields == nil {
-		return "", errors.New("the Connector JSON must be an object, not null")
+		return "", false, errors.New("the Connector JSON must be an object, not null")
 	}
 
 	raw, ok := fields["type"]
 	if !ok {
-		return "", nil
+		return "", false, nil
 	}
 	// A pointer, so that a null is told from a string: decoded into a plain
 	// string it would read as no type at all, and --type would replace it.
-	var connectorType *string
-	if err := json.Unmarshal(raw, &connectorType); err != nil {
-		return "", fmt.Errorf(`the "type" field must be a string: %w`, err)
+	var value *string
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return "", false, fmt.Errorf(`the "type" field must be a string: %w`, err)
 	}
-	if connectorType == nil {
-		return "", errors.New(`the "type" field must be a string, not null`)
+	if value == nil {
+		return "", false, errors.New(`the "type" field must be a string, not null`)
 	}
-	return *connectorType, nil
+	return *value, true, nil
 }
 
 // ParseCreate builds the create body for connectorType from a JSON body that
@@ -213,11 +214,11 @@ func droppedField(given, sent any, path string) (string, bool) {
 // the caller settles a disagreement between the file and the --type flag
 // before parsing.
 func withType(data []byte, connectorType string, drop ...string) ([]byte, error) {
-	fileType, err := FileType(data)
+	fileType, given, err := FileType(data)
 	if err != nil {
 		return nil, err
 	}
-	if fileType != "" && fileType != connectorType {
+	if given && fileType != connectorType {
 		return nil, fmt.Errorf("the body is of type %q, not %q", fileType, connectorType)
 	}
 
