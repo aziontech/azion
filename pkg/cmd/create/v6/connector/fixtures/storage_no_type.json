@@ -1,0 +1,4 @@
+{
+  "name": "assets",
+  "attributes": { "bucket": "assets", "prefix": "v1" }
+}

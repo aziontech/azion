@@ -127,11 +127,11 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 	// storage and workload), profile where it exists, and list presets, which
 	// asks the bundler and no API; nothing that calls the v3 or v4 API.
 	wantSubs := map[string]string{
-		"create":   "application,cache-setting,deployment,function,profile,rules-engine,storage,workload",
-		"delete":   "application,cache-setting,deployment,function,profile,rules-engine,storage,workload",
-		"describe": "application,cache-setting,deployment,function,rules-engine,storage,workload",
-		"list":     "application,cache-setting,deployment,function,presets,rules-engine,storage,workload",
-		"update":   "application,cache-setting,deployment,function,rules-engine,storage,workload",
+		"create":   "application,cache-setting,deployment,connector,function,profile,rules-engine,storage,workload",
+		"delete":   "application,cache-setting,deployment,connector,function,profile,rules-engine,storage,workload",
+		"describe": "application,cache-setting,deployment,connector,function,rules-engine,storage,workload",
+		"list":     "application,cache-setting,deployment,connector,function,presets,rules-engine,storage,workload",
+		"update":   "application,cache-setting,deployment,connector,function,rules-engine,storage,workload",
 	}
 	for verb, want := range wantSubs {
 		var subs []string

@@ -37,7 +37,9 @@ import (
 	v6Application "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/application"
 	v6CacheSetting "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/cache_setting"
 	v6Deployment "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/deployment"
+	v6Connector "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/connector"
 	v6Function "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/function"
+	v6FunctionInstance "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/function_instance"
 	v6RulesEngine "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/rules_engine"
 	v6Storage "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/storage"
 	v6Workload "github.com/aziontech/azion-cli/pkg/cmd/delete/v6/workload"
@@ -89,7 +91,9 @@ var children = []cmdregistry.Entry{
 	cmdregistry.V6Only(v6Application.NewCmd),
 	cmdregistry.V6Only(v6CacheSetting.NewCmd),
 	cmdregistry.V6Only(v6Deployment.NewCmd),
+	cmdregistry.V6Only(v6Connector.NewCmd),
 	cmdregistry.V6Only(v6Function.NewCmd),
+	cmdregistry.V6Only(v6FunctionInstance.NewCmd),
 	cmdregistry.V6Only(v6RulesEngine.NewCmd),
 	cmdregistry.V6Only(v6Storage.NewCmd),
 	cmdregistry.V6Only(v6Workload.NewCmd),
@@ -124,7 +128,9 @@ var examples = map[apiversion.Version]string{
 		$ azion delete application -h
 		$ azion delete cache-setting -h
 		$ azion delete deployment -h
+		$ azion delete connector -h
 		$ azion delete function -h
+		$ azion delete function-instance -h
 		$ azion delete rules-engine -h
 		$ azion delete profile -h
 		$ azion delete storage bucket -h

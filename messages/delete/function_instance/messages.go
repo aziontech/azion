@@ -1,6 +1,6 @@
 package functioninstance
 
-// Used only by the v4 command tree.
+// Used by the v4 and v6 command trees.
 var (
 	Usage                     = "function-instance"
 	ShortDescription          = "Deletes a Function Instance"
@@ -9,5 +9,10 @@ var (
 	HelpFlag                  = "Displays more information about the delete function-instance subcommand"
 	FlagId                    = "Unique identifier of the Function Instance"
 	AskDeleteInput            = "Enter the ID of the Function Instance you wish to delete:"
-	AskDeleteApplicationInput = "Enter the ID of the Application you wish to delete:"
+	AskDeleteApplicationInput = "Enter the ID of the Application the Function Instance belongs to:"
+)
+
+// Used only by the v6 command tree.
+var (
+	FlagApplicationID = "Unique identifier of the Application"
 )
