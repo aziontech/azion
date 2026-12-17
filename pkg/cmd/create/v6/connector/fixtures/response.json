@@ -1,0 +1,14 @@
+{
+  "data": {
+    "id": 4312,
+    "name": "origin",
+    "type": "http",
+    "version_id": "C1",
+    "version_state": "draft",
+    "last_editor": "dev@example.com",
+    "last_modified": "2026-12-01T10:00:00Z",
+    "attributes": {
+      "addresses": [{ "address": "example.com", "https_port": 8443 }]
+    }
+  }
+}

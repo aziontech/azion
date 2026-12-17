@@ -1,0 +1,35 @@
+{
+  "count": 3,
+  "total_pages": 1,
+  "page": 1,
+  "page_size": 50,
+  "results": [
+    {
+      "id": 4312,
+      "name": "origin",
+      "type": "http",
+      "version_id": "C1",
+      "version_state": "draft",
+      "last_editor": "dev@example.com",
+      "last_modified": "2026-12-01T10:00:00Z",
+      "attributes": { "addresses": [{ "address": "example.com" }] }
+    },
+    {
+      "id": 4313,
+      "name": "a-connector-name-longer-than-thirty-bytes",
+      "type": "storage",
+      "version_id": "C7",
+      "version_state": "ready",
+      "last_editor": "ops@example.com",
+      "last_modified": "2026-12-02T11:30:00Z",
+      "attributes": { "bucket": "assets", "prefix": "v1" }
+    },
+    {
+      "id": 4314,
+      "name": "live",
+      "type": "live_ingest",
+      "last_editor": "ops@example.com",
+      "attributes": { "region": "br-east-1" }
+    }
+  ]
+}

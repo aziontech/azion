@@ -1,0 +1,13 @@
+{
+  "data": {
+    "id": 4312,
+    "name": "assets",
+    "type": "storage",
+    "version_id": "C1",
+    "version_state": "draft",
+    "product_version": "1.0",
+    "last_editor": "dev@example.com",
+    "last_modified": "2026-12-01T10:00:00Z",
+    "attributes": { "bucket": "assets", "prefix": "v1" }
+  }
+}

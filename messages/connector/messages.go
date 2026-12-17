@@ -1,6 +1,6 @@
 package connector
 
-// Used only by the v4 command tree.
+// Used by the v4 and v6 command trees.
 var (
 	// general
 	Usage = "connector"
@@ -43,4 +43,15 @@ var (
 
 	AskConnectorID       = "Enter the Connector's ID:"
 	UpdateAskConnectorID = "Enter the ID of the Connector you wish to update:"
+)
+
+// Used only by the v6 command tree.
+var (
+	// OutputVersion follows CreateOutputSuccess or UpdateOutputSuccess when
+	// the API returns the version the change was written to.
+	OutputVersion = " (version %s, %s)"
+
+	CreateAskConnectorFile  = "Enter the path of the json to create the Connector:"
+	CreateAskConnectorType  = "Enter the type of your Connector:"
+	UpdateLongDescriptionV6 = "Modifies a Connector based on its ID. Only the fields in the JSON file are changed: its name and its attributes"
 )
