@@ -33,8 +33,8 @@ func TestNewCmd(t *testing.T) {
 				)
 				return &mock
 			},
-			contains: []string{"ID", "NAME", "WORKLOAD DOMAIN", "1337", "SUUPA_WORKLOAD", "a1b2c3d4e5.map.azionedge.net", "1338"},
-			absent:   []string{"VERSION STATE", "someone@azion.com"},
+			contains: []string{"ID", "NAME", "WORKLOAD DOMAIN", "1337", "SUUPA_WORKLOAD", "a1b2c3d4e5.map.azionedge.net", "1338", "VERSION", "VERSION STATE", "W7A2B9C1", "ready"},
+			absent:   []string{"INFRASTRUCTURE", "LAST EDITOR", "someone@azion.com"},
 		},
 		{
 			name: "listing with details",
@@ -120,8 +120,8 @@ func TestDetailsCountBindings(t *testing.T) {
 	cmd.SetArgs([]string{"--details"})
 
 	assert.NoError(t, cmd.Execute())
-	assert.Regexp(t, `1337\s+SUUPA_WORKLOAD\s+\S+\s+1\s+2\s+W7A2B9C1`, out.String())
-	assert.Regexp(t, `1338\s+staging-workload\s+\S+\s+2\s+0\s+A1B2C3D4`, out.String())
+	assert.Regexp(t, `1337\s+SUUPA_WORKLOAD\s+\S+\s+W7A2B9C1\s+ready\s+1\s+2\s+`, out.String())
+	assert.Regexp(t, `1338\s+staging-workload\s+\S+\s+A1B2C3D4\s+draft\s+2\s+0\s+`, out.String())
 }
 
 func TestNameIsTruncatedOnlyInTheTable(t *testing.T) {

@@ -29,8 +29,8 @@ func TestList(t *testing.T) {
 		{
 			name:     "every type is listed",
 			response: httpmock.JSONFromFile("./fixtures/response.json"),
-			contains: []string{"ID", "NAME", "TYPE", "4312", "origin", "http", "4313", "storage", "4314", "live_ingest"},
-			absent:   []string{"VERSION", "LAST EDITOR", "LAST MODIFIED", "dev@example.com"},
+			contains: []string{"ID", "NAME", "TYPE", "4312", "origin", "http", "4313", "storage", "4314", "live_ingest", "VERSION", "VERSION STATE", "C1", "draft"},
+			absent:   []string{"LAST EDITOR", "LAST MODIFIED", "dev@example.com"},
 		},
 		{
 			name:     "listing with details",

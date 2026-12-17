@@ -1,0 +1,114 @@
+package function
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/MakeNowJust/heredoc"
+	publishmsg "github.com/aziontech/azion-cli/messages/publish"
+	msg "github.com/aziontech/azion-cli/messages/publish/function"
+	"github.com/aziontech/azion-cli/pkg/api/v6/version"
+	"github.com/aziontech/azion-cli/pkg/cmd/publish/v6/publisher"
+	"github.com/aziontech/azion-cli/pkg/cmdutil"
+	"github.com/aziontech/azion-cli/pkg/iostreams"
+	"github.com/aziontech/azion-cli/pkg/output"
+	"github.com/aziontech/azion-cli/pkg/poll"
+	"github.com/aziontech/azion-cli/pkg/registry"
+	"github.com/aziontech/azion-cli/utils"
+	"github.com/spf13/cobra"
+)
+
+type PublishCmd struct {
+	Io             *iostreams.IOStreams
+	AskInput       func(string) (string, error)
+	Client         version.Versioned
+	CurrentVersion func(context.Context, int64) (string, error)
+	// Poll tunes the wait; tests replace its clock.
+	Poll       poll.Options
+	FunctionID int64
+	VersionID  string
+	Timeout    time.Duration
+}
+
+func NewPublishCmd(f *cmdutil.Factory) *PublishCmd {
+	client := registry.FunctionsV6(f)
+	return &PublishCmd{
+		Io:       f.IOStreams,
+		AskInput: utils.AskInput,
+		Client:   client,
+		CurrentVersion: func(ctx context.Context, id int64) (string, error) {
+			res, err := client.Get(ctx, id)
+			if err != nil {
+				return "", err
+			}
+			return res.GetVersionId(), nil
+		},
+	}
+}
+
+func NewCobraCmd(publish *PublishCmd, f *cmdutil.Factory) *cobra.Command {
+	cobraCmd := &cobra.Command{
+		Use:           msg.Usage,
+		Short:         msg.ShortDescription,
+		Long:          msg.LongDescription,
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Example: heredoc.Doc(`
+		$ azion publish function --function-id 1234
+		$ azion publish function --function-id 1234 --version-id A32XCE2E
+		$ azion publish function --function-id 1234 --timeout 5m
+		`),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id, err := cmdutil.ResolveID(cmd, "function-id", publish.FunctionID, publish.AskInput, msg.AskInput, msg.ErrorInvalidFunctionID)
+			if err != nil {
+				return err
+			}
+			if publish.Timeout <= 0 {
+				return publishmsg.ErrorInvalidTimeout
+			}
+
+			// Ctrl-C stops the wait, and the publisher cancels the build it
+			// started.
+			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+
+			opts := publish.Poll
+			opts.Timeout = publish.Timeout
+			p := &publisher.Publisher{
+				Kind:           msg.Kind,
+				Client:         publish.Client,
+				CurrentVersion: publish.CurrentVersion,
+				Poll:           opts,
+				Out:            f.IOStreams.Out,
+				Format:         f.Flags.Format,
+				OutPath:        f.Flags.Out,
+			}
+			res, err := p.Publish(ctx, id, publish.VersionID)
+			if err != nil {
+				return fmt.Errorf(msg.ErrorFailToPublish.Error(), err)
+			}
+
+			publishOut := output.GeneralOutput{
+				Msg:   res.Message(msg.Kind, id),
+				Out:   f.IOStreams.Out,
+				Flags: f.Flags,
+			}
+			return output.Print(&publishOut)
+		},
+	}
+
+	cobraCmd.Flags().Int64Var(&publish.FunctionID, "function-id", 0, msg.FlagID)
+	cobraCmd.Flags().StringVar(&publish.VersionID, "version-id", "", publishmsg.FlagVersionID)
+	cobraCmd.Flags().DurationVar(&publish.Timeout, "timeout", poll.DefaultTimeout, publishmsg.FlagTimeout)
+	cobraCmd.Flags().BoolP("help", "h", false, msg.HelpFlag)
+
+	return cobraCmd
+}
+
+func NewCmd(f *cmdutil.Factory) *cobra.Command {
+	return NewCobraCmd(NewPublishCmd(f), f)
+}

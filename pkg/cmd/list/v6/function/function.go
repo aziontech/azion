@@ -70,14 +70,14 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 	}
 
 	listOut := output.ListOutput{}
-	listOut.Columns = []string{"ID", "NAME", "EXECUTION ENVIRONMENT"}
+	listOut.Columns = []string{"ID", "NAME", "EXECUTION ENVIRONMENT", "VERSION", "VERSION STATE"}
 	listOut.Out = f.IOStreams.Out
 	listOut.Flags = f.Flags
 
 	if opts.Details {
 		listOut.Columns = []string{
-			"ID", "NAME", "EXECUTION ENVIRONMENT", "RUNTIME", "REFERENCE COUNT",
-			"VERSION", "VERSION STATE", "LAST EDITOR", "LAST MODIFIED",
+			"ID", "NAME", "EXECUTION ENVIRONMENT", "VERSION", "VERSION STATE",
+			"RUNTIME", "REFERENCE COUNT", "LAST EDITOR", "LAST MODIFIED",
 		}
 	}
 
@@ -105,10 +105,10 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 				fmt.Sprintf("%d", v.GetId()),
 				name,
 				v.GetExecutionEnvironment(),
-				v.GetRuntime(),
-				fmt.Sprintf("%d", v.GetReferenceCount()),
 				v.GetVersionId(),
 				v.GetVersionState(),
+				v.GetRuntime(),
+				fmt.Sprintf("%d", v.GetReferenceCount()),
 				v.GetLastEditor(),
 				lastModified,
 			}
@@ -117,6 +117,8 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 				fmt.Sprintf("%d", v.GetId()),
 				name,
 				v.GetExecutionEnvironment(),
+				v.GetVersionId(),
+				v.GetVersionState(),
 			}
 		}
 

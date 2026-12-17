@@ -70,7 +70,9 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 	}
 
 	listOut := output.ListOutput{}
-	listOut.Columns = []string{"ID", "NAME", "BINDING POLICY", "DEPLOYMENT POLICY"}
+	listOut.Columns = []string{
+		"ID", "NAME", "BINDING POLICY", "DEPLOYMENT POLICY", "VERSION", "VERSION STATE",
+	}
 	listOut.Out = f.IOStreams.Out
 	listOut.Flags = f.Flags
 
@@ -100,6 +102,8 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 			name,
 			v.GetBindingPolicy(),
 			v.GetDeploymentPolicy(),
+			v.GetVersionId(),
+			v.GetVersionState(),
 		}
 		if opts.Details {
 			lastModified := ""
@@ -107,8 +111,6 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 				lastModified = t.Format(time.RFC3339)
 			}
 			ln = append(ln,
-				v.GetVersionId(),
-				v.GetVersionState(),
 				v.GetLastEditor(),
 				lastModified,
 			)

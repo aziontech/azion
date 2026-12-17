@@ -75,12 +75,12 @@ func PrintTable(cmd *cobra.Command, list *ListCmd, f *cmdutil.Factory, opts *con
 	}
 
 	listOut := output.ListOutput{}
-	listOut.Columns = []string{"ID", "NAME"}
+	listOut.Columns = []string{"ID", "NAME", "VERSION", "VERSION STATE"}
 	listOut.Out = f.IOStreams.Out
 	listOut.Flags = f.Flags
 
 	if opts.Details {
-		listOut.Columns = []string{"ID", "NAME", "DEBUG", "VERSION", "VERSION STATE", "LAST EDITOR", "LAST MODIFIED"}
+		listOut.Columns = []string{"ID", "NAME", "VERSION", "VERSION STATE", "DEBUG", "LAST EDITOR", "LAST MODIFIED"}
 	}
 
 	if resp == nil || len(resp.Results) == 0 {
@@ -106,9 +106,9 @@ func PrintTable(cmd *cobra.Command, list *ListCmd, f *cmdutil.Factory, opts *con
 			ln = []string{
 				fmt.Sprintf("%d", v.GetId()),
 				name,
-				fmt.Sprintf("%v", v.GetDebug()),
 				v.GetVersionId(),
 				v.GetVersionState(),
+				fmt.Sprintf("%v", v.GetDebug()),
 				v.GetLastEditor(),
 				lastModified,
 			}
@@ -116,6 +116,8 @@ func PrintTable(cmd *cobra.Command, list *ListCmd, f *cmdutil.Factory, opts *con
 			ln = []string{
 				fmt.Sprintf("%d", v.GetId()),
 				name,
+				v.GetVersionId(),
+				v.GetVersionState(),
 			}
 		}
 

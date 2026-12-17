@@ -34,8 +34,8 @@ func TestNewCmd(t *testing.T) {
 		{
 			name:     "listing with success",
 			mock:     listMock("./fixtures/response.json"),
-			contains: []string{"ID", "NAME", "DEPLOYMENT POLICY", "1337", "Production", "single_version", "1338", "preview", "versioned_urls"},
-			absent:   []string{"LOG VERBOSITY", "VERSION STATE", "someone@azion.com"},
+			contains: []string{"ID", "NAME", "DEPLOYMENT POLICY", "1337", "Production", "single_version", "1338", "preview", "versioned_urls", "VERSION", "VERSION STATE", "E7A2B9C1", "ready"},
+			absent:   []string{"LOG VERBOSITY", "LAST EDITOR", "someone@azion.com"},
 		},
 		{
 			name:     "listing with details",
@@ -97,8 +97,8 @@ func TestDetailsWithNullFields(t *testing.T) {
 	cmd.SetArgs([]string{"--details"})
 
 	assert.NoError(t, cmd.Execute())
-	assert.Regexp(t, `1337\s+Production\s+single_version\s+verbose\s+respect_origin\s+E7A2B9C1\s+ready\s+someone@azion.com\s+2026-11-23T15:00:39Z`, out.String())
-	assert.Regexp(t, `1338\s+preview\s+versioned_urls\s+normal\s+noindex\s+A1B2C3D4\s+draft\s*\n`, out.String())
+	assert.Regexp(t, `1337\s+Production\s+single_version\s+E7A2B9C1\s+ready\s+verbose\s+respect_origin\s+someone@azion.com\s+2026-11-23T15:00:39Z`, out.String())
+	assert.Regexp(t, `1338\s+preview\s+versioned_urls\s+A1B2C3D4\s+draft\s+normal\s+noindex\s*\n`, out.String())
 }
 
 func TestNameIsTruncatedOnlyInTheTable(t *testing.T) {

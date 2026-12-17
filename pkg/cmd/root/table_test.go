@@ -110,7 +110,7 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 
 	want := []string{
 		"build", "completion", "create", "delete", "deploy", "describe", "dev",
-		"init", "link", "list", "login", "logout", "profiles", "purge", "reset",
+		"init", "link", "list", "login", "logout", "profiles", "publish", "purge", "reset",
 		"update", "version", "whoami",
 	}
 	got := make([]string, 0, len(v6))
@@ -133,6 +133,7 @@ func TestV6GetsOnlyTheProjectAndGenericCommands(t *testing.T) {
 		"describe": "application,cache-setting,connector,deployment,environment,function,function-instance,rules-engine,storage,workload",
 		"list":     "application,cache-setting,connector,deployment,environment,function,function-instance,presets,rules-engine,storage,workload",
 		"update":   "application,cache-setting,connector,deployment,environment,function,function-instance,rules-engine,storage,workload",
+		"publish":  "application,connector,function",
 	}
 	for verb, want := range wantSubs {
 		var subs []string
