@@ -1,0 +1,21 @@
+{
+  "count": 2,
+  "total_pages": 1,
+  "page": 1,
+  "page_size": 50,
+  "results": [
+    {
+      "id": 42069,
+      "name": "auth",
+      "function": 4312,
+      "args": { "realm": "admin" },
+      "last_editor": "dev@example.com",
+      "last_modified": "2026-12-01T10:00:00Z"
+    },
+    {
+      "id": 42070,
+      "name": "a function instance whose name is much longer than the table column shows",
+      "function": 4313
+    }
+  ]
+}

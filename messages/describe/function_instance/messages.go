@@ -1,6 +1,6 @@
 package functioninstance
 
-// Used only by the v4 command tree.
+// Used by the v4 and v6 command trees.
 var (
 	Usage                      = "function-instance"
 	ShortDescription           = "Returns the Function Instance data"

@@ -1,6 +1,6 @@
 package functioninstance
 
-// Used only by the v4 command tree.
+// Used by the v4 and v6 command trees.
 var (
 	Usage                 = "function-instance"
 	ShortDescription      = "Creates a new Function Instance"
@@ -16,4 +16,10 @@ var (
 	FlagApplicationID     = "Unique identifier of the Application"
 	FlagFunctionID        = "Unique identifier of the Function"
 	FlagArgs              = "The Function Instance's arguments"
+)
+
+// Used only by the v6 command tree.
+var (
+	FlagCreateFile = "Path to a JSON file containing the attributes of the Function Instance that will be created; you can use - for reading from stdin"
+	FlagArgsFile   = "Path to a JSON file with the Function Instance's arguments, as one JSON object"
 )

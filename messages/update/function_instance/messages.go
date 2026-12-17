@@ -1,6 +1,6 @@
 package functioninstance
 
-// Used only by the v4 command tree.
+// Used by the v4 and v6 command trees.
 var (
 	Usage                 = "function-instance"
 	ShortDescription      = "Updates a Function Instance"
@@ -16,4 +16,9 @@ var (
 	FlagApplicationID     = "Unique identifier of the Application"
 	FlagFunctionID        = "Unique identifier of the Function"
 	FlagArgs              = "The Function Instance's arguments"
+)
+
+// Used only by the v6 command tree.
+var (
+	FlagArgsFile = "Path to a JSON file with the Function Instance's arguments, as one JSON object. It replaces the current arguments"
 )
