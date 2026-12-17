@@ -19,6 +19,6 @@ var (
 	ErrorInvalidFunctionID    = errors.New("The Function ID you provided is invalid. The value must be a positive integer. You may run the 'azion list function' command to check your Function ID")
 	ErrorNoFieldInformed      = errors.New("No setting to update was provided. Provide at least one of --name, --function-id and --args, or the --file flag followed by the filepath with the settings. Run the command 'azion update function-instance --help' to display more information and try again")
 	ErrorFileWithSettingFlag  = errors.New("The --file flag cannot be used together with --%s: the settings come either from the file or from the flags. Remove one of them and try again")
-	ErrorFileDroppedField     = errors.New("The file has a field that a Function Instance update cannot send: %s. Remove it from the file and try again. Run the command 'azion update function-instance --help' to display more information")
+	ErrorFileDroppedField     = errors.New("The file has a field that a Function Instance update cannot send: %q. Remove it from the file and try again. Run the command 'azion update function-instance --help' to display more information")
 	ErrorParseFile            = errors.New("Failed to read the Function Instance from the file: %s. The file must hold one JSON object. Run the command 'azion update function-instance --help' to display more information and try again")
 )

@@ -2,6 +2,7 @@ package functioninstance
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"testing"
@@ -217,4 +218,54 @@ func TestAPIErrorIsReported(t *testing.T) {
 
 	require.EqualError(t, cmd.Execute(), fmt.Sprintf(msg.ErrorCreate.Error(), utils.ErrorNotFound404))
 	assert.Empty(t, out.String())
+}
+
+// An integer a float64 cannot hold, nested in the arguments, reaches the API
+// with the digits the user wrote.
+func TestArgsNumbersAreSentExact(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	response, err := os.ReadFile("./fixtures/response.json")
+	require.NoError(t, err)
+
+	for name, args := range map[string][]string{
+		"--args": {"--application-id", "42", "--function-id", "4312", "--name", "auth", "--args", "./fixtures/args_big_id.json"},
+		"--file": {"--application-id", "42", "--file", "./fixtures/file_big_id.json"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var sent string
+			mock := &httpmock.Registry{}
+			mock.Register(httpmock.REST("POST", createPath), func(req *http.Request) (*http.Response, error) {
+				body, err := io.ReadAll(req.Body)
+				sent = string(body)
+				if err != nil {
+					return nil, err
+				}
+				return httpmock.WithHeader(httpmock.StatusStringResponse(http.StatusCreated, string(response)), "Content-Type", "application/json")(req)
+			})
+			f, _, _ := testutils.NewFactory(mock)
+
+			cmd := NewCmd(f)
+			cmd.SetArgs(args)
+
+			require.NoError(t, cmd.Execute())
+			assert.Contains(t, sent, `"id":9007199254740993`)
+		})
+	}
+}
+
+// A field name from the file is printed escaped: a control character in it
+// must not reach the terminal.
+func TestDroppedFieldIsPrintedEscaped(t *testing.T) {
+	logger.New(zapcore.DebugLevel)
+
+	f, _, _ := testutils.NewFactory(&httpmock.Registry{})
+	cmd := NewCmd(f)
+	cmd.SetArgs([]string{"--application-id", "42", "--file", "./fixtures/control_char_field.json"})
+
+	err := cmd.Execute()
+
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "\x1b")
+	assert.Contains(t, err.Error(), `"\x1b[2J"`)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/aziontech/azion-cli/pkg/api/v6/v6test"
@@ -210,7 +211,7 @@ func TestParseFunctionInstanceUpdate(t *testing.T) {
 func TestParseFunctionInstanceArgs(t *testing.T) {
 	args, err := ParseFunctionInstanceArgs([]byte(`{"a":{"b":[1,null]}}`))
 	require.NoError(t, err)
-	assert.Equal(t, map[string]any{"a": map[string]any{"b": []any{float64(1), nil}}}, args)
+	assert.Equal(t, map[string]any{"a": map[string]any{"b": []any{json.Number("1"), nil}}}, args)
 
 	empty, err := ParseFunctionInstanceArgs([]byte(`{}`))
 	require.NoError(t, err)
@@ -260,4 +261,32 @@ func assertSentAsGiven(t *testing.T, data []byte, req json.Marshaler) {
 	for name := range given {
 		require.Contains(t, sent, name)
 	}
+}
+
+// bigID is an integer a float64 cannot hold: decoded as one, it would be sent
+// as 9007199254740992.
+const bigID = "9007199254740993"
+
+// A number in the free-form arguments or form is sent with the digits the
+// user wrote, not rounded through a float64.
+func TestParseFunctionInstanceKeepsNumbersExact(t *testing.T) {
+	create := `{"name":"auth","function":4312,"args":{"tenant":{"id":` + bigID + `}},"azion_form":{"arg":{"maximum":` + bigID + `}}}`
+	req, err := ParseFunctionInstanceCreate([]byte(create))
+	require.NoError(t, err)
+	body, err := json.Marshal(req)
+	require.NoError(t, err)
+	assert.Equal(t, 2, strings.Count(string(body), bigID), string(body))
+
+	update := `{"args":[` + bigID + `],"azion_form":{"arg":{"maximum":` + bigID + `}}}`
+	patch, err := ParseFunctionInstanceUpdate([]byte(update))
+	require.NoError(t, err)
+	body, err = json.Marshal(patch)
+	require.NoError(t, err)
+	assert.Equal(t, 2, strings.Count(string(body), bigID), string(body))
+
+	args, err := ParseFunctionInstanceArgs([]byte(`{"tenant":{"id":` + bigID + `}}`))
+	require.NoError(t, err)
+	body, err = json.Marshal(args)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), bigID)
 }

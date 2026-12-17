@@ -1,9 +1,11 @@
 package applications
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"math"
 
 	"github.com/aziontech/azion-cli/pkg/contracts"
@@ -214,6 +216,15 @@ func ParseFunctionInstanceCreate(data []byte) (sdk.FunctionInstanceRequest, erro
 	if err != nil {
 		return sdk.FunctionInstanceRequest{}, err
 	}
+
+	free, err := decodeFreeForm(data)
+	if err != nil {
+		return sdk.FunctionInstanceRequest{}, err
+	}
+	request.Args = free.Args
+	if request.AzionForm != nil {
+		request.AzionForm.Arg = free.AzionForm.Arg
+	}
 	return *request, nil
 }
 
@@ -226,6 +237,15 @@ func ParseFunctionInstanceUpdate(data []byte) (sdk.PatchedFunctionInstanceReques
 		return sdk.PatchedFunctionInstanceRequest{}, err
 	}
 
+	free, err := decodeFreeForm(data)
+	if err != nil {
+		return sdk.PatchedFunctionInstanceRequest{}, err
+	}
+	request.Args = free.Args
+	if request.AzionForm != nil {
+		request.AzionForm.Arg = free.AzionForm.Arg
+	}
+
 	body, err := request.ToMap()
 	if err != nil {
 		return sdk.PatchedFunctionInstanceRequest{}, err
@@ -236,13 +256,42 @@ func ParseFunctionInstanceUpdate(data []byte) (sdk.PatchedFunctionInstanceReques
 	return *request, nil
 }
 
+// freeForm holds the fields of a function instance body whose content is any
+// JSON the user wrote.
+type freeForm struct {
+	Args      any `json:"args"`
+	AzionForm struct {
+		Arg map[string]any `json:"arg"`
+	} `json:"azion_form"`
+}
+
+// decodeFreeForm reads the free-form fields of a body the strict decoding
+// already accepted, keeping every number as the digits the user wrote. The
+// SDK models decode them as float64, which rounds an integer above 2^53, such
+// as an ID, and the request would carry another number than the file has.
+func decodeFreeForm(data []byte) (freeForm, error) {
+	var free freeForm
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if err := dec.Decode(&free); err != nil {
+		return freeForm{}, err
+	}
+	return free, nil
+}
+
 // ParseFunctionInstanceArgs reads the arguments of a function instance, which
-// must be one JSON object. A null is refused: the request would leave it out
-// and the command would report arguments it never sent.
+// must be one JSON object and nothing after it. A null is refused: the
+// request would leave it out and the command would report arguments it never
+// sent. Numbers keep the digits the user wrote, as decodeFreeForm explains.
 func ParseFunctionInstanceArgs(data []byte) (map[string]any, error) {
 	var args map[string]any
-	if err := json.Unmarshal(data, &args); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if err := dec.Decode(&args); err != nil {
 		return nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("the arguments must be one JSON object, with nothing after it")
 	}
 	if args == nil {
 		return nil, errors.New("the arguments must be a JSON object, not null")
