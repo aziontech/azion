@@ -33,8 +33,8 @@ func TestNewCmd(t *testing.T) {
 				)
 				return &mock
 			},
-			contains: []string{"ID", "NAME", "EXECUTION ENVIRONMENT", "1337", "SUUPA_FUNCTION", "application", "1338", "firewall"},
-			absent:   []string{"VERSION STATE", "someone@azion.com"},
+			contains: []string{"ID", "NAME", "EXECUTION ENVIRONMENT", "1337", "SUUPA_FUNCTION", "application", "1338", "firewall", "VERSION", "VERSION STATE", "F7A2B9C1", "ready"},
+			absent:   []string{"RUNTIME", "LAST EDITOR", "someone@azion.com"},
 		},
 		{
 			name: "listing with details",

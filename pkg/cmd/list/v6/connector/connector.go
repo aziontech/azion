@@ -69,7 +69,7 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 	}
 
 	listOut := output.ListOutput{}
-	listOut.Columns = []string{"ID", "NAME", "TYPE"}
+	listOut.Columns = []string{"ID", "NAME", "TYPE", "VERSION", "VERSION STATE"}
 	listOut.Out = f.IOStreams.Out
 	listOut.Flags = f.Flags
 
@@ -96,7 +96,13 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 			name = utils.TruncateString(name)
 		}
 
-		ln := []string{fmt.Sprintf("%d", connector.GetId()), name, connector.GetType()}
+		ln := []string{
+			fmt.Sprintf("%d", connector.GetId()),
+			name,
+			connector.GetType(),
+			connector.GetVersionId(),
+			connector.GetVersionState(),
+		}
 		if opts.Details {
 			// A Connector the API returns without a modification date gets
 			// an empty column, not the zero date.
@@ -105,8 +111,6 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 				lastModified = t.Format(time.RFC3339)
 			}
 			ln = append(ln,
-				connector.GetVersionId(),
-				connector.GetVersionState(),
 				connector.GetLastEditor(),
 				lastModified,
 			)

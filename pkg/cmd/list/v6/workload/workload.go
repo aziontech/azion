@@ -70,14 +70,14 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 	}
 
 	listOut := output.ListOutput{}
-	listOut.Columns = []string{"ID", "NAME", "WORKLOAD DOMAIN"}
+	listOut.Columns = []string{"ID", "NAME", "WORKLOAD DOMAIN", "VERSION", "VERSION STATE"}
 	listOut.Out = f.IOStreams.Out
 	listOut.Flags = f.Flags
 
 	if opts.Details {
 		listOut.Columns = []string{
-			"ID", "NAME", "WORKLOAD DOMAIN", "INFRASTRUCTURE", "BINDINGS",
-			"VERSION", "VERSION STATE", "LAST EDITOR", "LAST MODIFIED",
+			"ID", "NAME", "WORKLOAD DOMAIN", "VERSION", "VERSION STATE",
+			"INFRASTRUCTURE", "BINDINGS", "LAST EDITOR", "LAST MODIFIED",
 		}
 	}
 
@@ -105,10 +105,10 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 				fmt.Sprintf("%d", v.GetId()),
 				name,
 				v.GetWorkloadDomain(),
-				fmt.Sprintf("%d", v.GetInfrastructure()),
-				fmt.Sprintf("%d", len(v.GetBindings())),
 				v.GetVersionId(),
 				v.GetVersionState(),
+				fmt.Sprintf("%d", v.GetInfrastructure()),
+				fmt.Sprintf("%d", len(v.GetBindings())),
 				v.GetLastEditor(),
 				lastModified,
 			}
@@ -117,6 +117,8 @@ func PrintTable(list *ListCmd, f *cmdutil.Factory, opts *contracts.ListOptions) 
 				fmt.Sprintf("%d", v.GetId()),
 				name,
 				v.GetWorkloadDomain(),
+				v.GetVersionId(),
+				v.GetVersionState(),
 			}
 		}
 

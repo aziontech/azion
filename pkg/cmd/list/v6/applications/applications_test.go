@@ -33,7 +33,7 @@ func TestNewCmd(t *testing.T) {
 				)
 				return &mock
 			},
-			contains: []string{"ID", "NAME", "1694434702", "lulu"},
+			contains: []string{"ID", "NAME", "VERSION", "VERSION STATE", "1694434702", "lulu", "A32XCE2E", "draft"},
 		},
 		{
 			name: "listing with details",

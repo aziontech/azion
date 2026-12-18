@@ -34,8 +34,8 @@ func TestNewCmd(t *testing.T) {
 		{
 			name:     "listing with success",
 			mock:     listMock("./fixtures/response.json"),
-			contains: []string{"ID", "NAME", "BINDING POLICY", "DEPLOYMENT POLICY", "1337", "SUUPA_DEPLOYMENT", "FLEXIBLE", "single_version", "1338", "STRICT"},
-			absent:   []string{"VERSION STATE", "someone@azion.com"},
+			contains: []string{"ID", "NAME", "BINDING POLICY", "DEPLOYMENT POLICY", "1337", "SUUPA_DEPLOYMENT", "FLEXIBLE", "single_version", "1338", "STRICT", "VERSION", "VERSION STATE", "D7A2B9C1", "ready"},
+			absent:   []string{"LAST EDITOR", "someone@azion.com"},
 		},
 		{
 			name:     "listing with details",
